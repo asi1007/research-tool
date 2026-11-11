@@ -23,6 +23,10 @@ class Asin:
         if not text:
             return None
 
+        hyperlink = re.match(r'^=HYPERLINK\(\s*"([^"]+)"', text, re.IGNORECASE)
+        if hyperlink:
+            return cls._from_url(hyperlink.group(1))
+
         if text.lower().startswith("http"):
             return cls._from_url(text)
 

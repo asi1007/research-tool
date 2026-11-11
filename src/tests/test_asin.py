@@ -53,3 +53,7 @@ class TestAsinParse:
 class TestAsinAmazonUrl:
     def test_日本のAmazon商品URLを組み立てる(self) -> None:
         assert Asin("B0CCX6ZXRV").amazon_url == "https://www.amazon.co.jp/dp/B0CCX6ZXRV"
+
+
+def test_parse_hyperlink_formula():
+    assert str(Asin.parse('=HYPERLINK("https://www.amazon.co.jp/dp/B087654321","商品")')) == 'B087654321'
