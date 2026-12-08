@@ -23,6 +23,8 @@ from src.usecases.shorten_titles import (
     relocate_batch,
 )
 
+from src.usecases.title_specifications import add_title_specifications
+
 PROJECT_ROOT = Path(__file__).resolve().parent
 
 logger = logging.getLogger("shorten_titles")
@@ -30,7 +32,7 @@ logger = logging.getLogger("shorten_titles")
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="商品名(TITLE_SELL)からH列『商品名(BUY)』へ10文字以内の短縮名を入れる"
+        description="商品名(TITLE_SELL)から商品名(BUY)へ短縮名と販売規格を入れる"
     )
     parser.add_argument("--limit", type=int, help="処理する行数の上限")
     parser.add_argument("--dry-run", action="store_true", help="書き込まず対象件数と短縮名の対応を表示する")
@@ -148,15 +150,19 @@ def run(
                 },
             )
 
+        enriched = {
+            index: add_title_specifications(name, batch[index].title)
+            for index, name in result.short_titles.items()
+        }
         if args.dry_run:
             for index, target in enumerate(batch):
-                short_title = result.short_titles.get(index)
+                short_title = enriched.get(index)
                 if short_title is None:
                     continue
                 print(f"{target.sheet}\t{target.row_number}\t{target.title}\t→\t{short_title}")
             continue
 
-        located = locate_batch(batch, repository, result.short_titles)
+        located = locate_batch(batch, repository, enriched)
         batch_updates = build_updates(located.targets, located.short_titles)
         for sheet_name, row_updates in batch_updates.items():
             written = repository.apply_updates(sheet_name, row_updates)

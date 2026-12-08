@@ -300,3 +300,11 @@ class TestRowsMovedWhileRunning:
 
         assert result == 0
         assert repository.apply_updates_calls == [("自動調査", {4: {7: "商品B"}})]
+
+
+def test_新しい短縮名にも販売規格が入る() -> None:
+    repository = FakeRepository({"対象": _values([_row("B000000001", "乾燥棒 15×1.3cm 3本入")])})
+    cli = FakeClaudeCli(responses=['[{"index": 0, "short_title": "乾燥棒×3"}]'])
+
+    assert run(_args(), repository=repository, cli=cli) == 0
+    assert repository.apply_updates_calls == [("対象", {4: {7: "乾燥棒×3 15×1.3cm"}})]

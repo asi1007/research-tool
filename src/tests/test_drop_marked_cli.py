@@ -1,5 +1,7 @@
 import argparse
 
+import pytest
+
 from drop_marked import run
 
 CODE_ROW = ["んh", "CHECK2", "ASIN_SELL", "TITLE_SELL"]
@@ -30,7 +32,7 @@ class FakeRepository:
     def apply_updates(self, sheet_name: str, updates: dict) -> int:
         for _, cells in sorted(updates.items()):
             self.written[sheet_name].append(cells[2])
-            row = [""] * len(CODE_ROW)
+            row = [""] * len(self.values[sheet_name][0])
             for index, cell in cells.items():
                 row[index] = cell
             self.values[sheet_name].append(row)
@@ -81,3 +83,23 @@ class TestRun:
         run(_args(sheet=None), repository=repository)
 
         assert repository.written["候補外"] == ["B000000001", "B000000005"]
+
+    @pytest.mark.parametrize("mark", ["r", "Ｒ", "り", "リ", "ﾘ", "ri", "ＲＩ"])
+    def test_rはリリースから同じグループを優先へまとめて移す(self, mark: str) -> None:
+        repository = FakeRepository([])
+        headers = [[*CODE_ROW, "OEM_GROUP_NAME"], LABEL_ROW, UNIT_ROW]
+        repository.values["リリース"] = [
+            *headers,
+            [mark, "", "B000000001", "代表", "同じ商品"],
+            ["", "", "B000000002", "別商品", ""],
+            ["", "", "B000000003", "競合", "同じ商品"],
+            ["r", "", "B000000004", "単独", ""],
+        ]
+        repository.values["優先"] = [*headers, ["", "", "ASIN", "フィルタ見出し"]]
+        repository.written["優先"] = []
+
+        run(_args(sheet=None, mark="r"), repository=repository)
+
+        assert repository.written["優先"] == ["B000000001", "B000000003", "B000000004"]
+        assert [row[2] for row in repository.values["リリース"][3:]] == ["B000000002"]
+        assert all(row[0] == "" for row in repository.values["優先"][4:])

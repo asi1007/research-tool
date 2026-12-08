@@ -244,6 +244,13 @@ class TestExcludedBrandField:
     def _selected(self, product: ProductInfo) -> bool:
         return len(select_by_revenue([product], DiscoveryCriteria())) == 1
 
+    @pytest.mark.parametrize("name", ["タミヤ", "TAMIYA", "タミヤ(TAMIYA)", "ほぼ日", "HOBONICHI", "ほぼ日(HOBONICHI)"])
+    @pytest.mark.parametrize("field", ["brand", "manufacturer"])
+    def test_指定ブランドを候補から除外する(self, name: str, field: str) -> None:
+        product = self._product("商品", **{field: name})
+
+        assert self._selected(product) is False
+
     def test_ブランド欄が有名ブランドなら弾く(self) -> None:
         assert self._selected(self._product("MONO 消しゴム", brand="トンボ(Tombow)")) is False
 

@@ -73,7 +73,7 @@ def main() -> int:
     source_values = repository.read_values(source)
     dest_values = repository.read_values(args.to)
     plan = build_move_plan(
-        source_values, dest_values, args.asins, MoveDestination(args.at), DEFAULT_HEADER_ROW
+        source_values, dest_values, args.asins, MoveDestination(args.at), repository.product_start_row(args.to) - 1
     )
 
     if plan.missing_asins:

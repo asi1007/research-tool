@@ -141,12 +141,24 @@ class GoogleSheetRepository:
         )
         return len(updates)
 
+    def product_start_row(self, sheet_name: str) -> int:
+        worksheet = self.spreadsheet.worksheet(sheet_name)
+        metadata = self.spreadsheet.fetch_sheet_metadata(
+            params={"fields": "sheets(properties(sheetId),basicFilter(range(startRowIndex)))"}
+        )
+        sheet = next(item for item in metadata["sheets"] if item["properties"]["sheetId"] == worksheet.id)
+        filter_start = sheet.get("basicFilter", {}).get("range", {}).get("startRowIndex", 0)
+        return max(DEFAULT_HEADER_ROW + 1, filter_start + 2)
+
     def insert_rows_at(self, sheet_name: str, start_row: int, count: int) -> int:
         if count <= 0:
             return 0
 
+        if start_row < self.product_start_row(sheet_name):
+            raise ValueError("フィルタ見出しより上へ商品行を挿入できません")
+
         worksheet = self.spreadsheet.worksheet(sheet_name)
-        # 数式の相対参照を下の行から引き継がせたいので、直前の行の書式を継承する
+        # 先頭への追加でも見出しの書式を拾わず、下の商品行から書式を継承する
         self.spreadsheet.batch_update(
             {
                 "requests": [
@@ -158,7 +170,7 @@ class GoogleSheetRepository:
                                 "startIndex": start_row - 1,
                                 "endIndex": start_row - 1 + count,
                             },
-                            "inheritFromBefore": True,
+                            "inheritFromBefore": False,
                         }
                     }
                 ]

@@ -177,7 +177,7 @@ class TestRun:
         assert result == 0
         assert repository.apply_updates_calls == []
         assert repository.ensure_rows_calls == []
-        assert len(recorded_commands) == 5
+        assert len(recorded_commands) == 6
 
     def test_no_fetchのときsubprocess_runが呼ばれない(self, monkeypatch) -> None:
         keepa = FakeKeepa([Asin("B000000009")])
@@ -209,6 +209,7 @@ class TestShortenTitles:
             "fill_formulas.py",
             "shorten_titles.py",
             "fill_keywords.py",
+            "fill_search_volume.py",
             "move_seasonal.py",
         ]
 
@@ -246,6 +247,7 @@ class TestShortenTitles:
             "fetch_products.py",
             "fill_formulas.py",
             "fill_keywords.py",
+            "fill_search_volume.py",
             "move_seasonal.py",
         ]
 
@@ -277,6 +279,7 @@ class TestShortenTitles:
             "fill_formulas.py",
             "shorten_titles.py",
             "fill_keywords.py",
+            "fill_search_volume.py",
             "move_seasonal.py",
         ]
         assert result == 1
@@ -294,7 +297,7 @@ class TestBandSelection:
         assert (criteria.min_price_yen, criteria.max_price_yen) == (1, 1000)
         assert repository.apply_updates_calls[0][0] == "自動調査1000円以下"
         assert recorded[0][2:] == ["--sheet", "自動調査1000円以下", "--interval", "auto"]
-        assert [command[2:] for command in recorded[1:]] == [["--sheet", "自動調査1000円以下"]] * 4
+        assert [command[2:] for command in recorded[1:]] == [["--sheet", "自動調査1000円以下"]] * 5
 
     def test_タブ名から価格帯を読み取って探す(self, monkeypatch) -> None:
         keepa = FakeKeepa([Asin("B000000002")])
@@ -331,9 +334,9 @@ class TestBandSelection:
         assert [
             (criteria.min_price_yen, criteria.max_price_yen) for criteria in keepa.criteria
         ] == [(1, 1000), (1001, 2000)]
-        assert [command[3] for command in recorded] == ["自動調査1000円以下"] * 5 + [
+        assert [command[3] for command in recorded] == ["自動調査1000円以下"] * 6 + [
             "自動調査1000円-2000円"
-        ] * 5
+        ] * 6
 
     def test_allのとき前のタブで積んだASINは次のタブへ積まない(self, monkeypatch) -> None:
         keepa = FakeKeepa([Asin("B000000005")])

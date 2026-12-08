@@ -126,6 +126,8 @@ class TestRun:
             "drop_marked.py",
             "fetch_products.py",
             "fill_formulas.py",
+            "fill_keywords.py",
+            "fill_search_volume.py",
             "find_supplier_auto.py",
         ]
 
@@ -153,6 +155,8 @@ class TestRun:
             "drop_marked.py",
             "fetch_products.py",
             "fill_formulas.py",
+            "fill_keywords.py",
+            "fill_search_volume.py",
             "find_supplier_auto.py",
         ]
 
@@ -191,7 +195,7 @@ class TestLock:
         monkeypatch.setattr(update_research.subprocess, "run", _record(recorded := []))
 
         assert main([]) == 0
-        assert len(recorded) == 4
+        assert len(recorded) == 6
 
     def test_実行が終わればロックは次の起動へ渡る(self, monkeypatch, tmp_path) -> None:
         monkeypatch.setattr(update_research, "LOCK_PATH", tmp_path / "lock")
@@ -200,7 +204,7 @@ class TestLock:
         main([])
         main([])
 
-        assert len(recorded) == 8
+        assert len(recorded) == 12
 
 
 class TestExpectedExitCodes:
@@ -214,7 +218,7 @@ class TestExpectedExitCodes:
         )
 
         assert run(_args()) == 0
-        assert len(recorded) == 4
+        assert len(recorded) == 6
 
     def test_キャプチャも失敗にしない(self, monkeypatch) -> None:
         monkeypatch.setattr(

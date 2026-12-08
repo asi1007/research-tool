@@ -315,3 +315,50 @@ class TestCollectUntilCandidates:
         collect_until_candidates(lambda: {"candidates": []}, on_retry=waits.append)
 
         assert waits == list(range(1, EMPTY_ATTEMPTS))
+
+
+import pytest
+
+
+@pytest.mark.parametrize('stage', ['captcha', 'download', 'decision', 'write'])
+def test_商品単位のエラーでも次の商品を書き込む(monkeypatch, tmp_path, stage: str) -> None:
+    import find_supplier_auto as cli
+
+    monkeypatch.setattr(cli, 'SKIPS_PATH', tmp_path / 'skips.json')
+    targets = [_target('B000000001'), _target('B000000002')]
+    monkeypatch.setattr(cli, 'collect_targets', lambda *args: {'自動調査1000円以下': targets})
+    visited: list[str] = []
+    written: list[str] = []
+
+    def download(target, directory):
+        visited.append(target.asin)
+        if stage == 'download' and len(visited) == 1:
+            raise RuntimeError('image failure')
+        return tmp_path / 'image.jpg'
+
+    def collect(*args, **kwargs):
+        if stage == 'captcha' and len(visited) == 1:
+            raise cli.CaptchaError('captcha')
+        return SCRAPED
+
+    def decision(*args):
+        if stage == 'decision' and len(visited) == 1:
+            raise ValueError('invalid candidate')
+        return (0, '[{"offerId":"123456789012","price":1,"quantity":1,"spec":"白"}]')
+
+    def write(sheet, target, decided, repository):
+        if stage == 'write' and len(visited) == 1:
+            raise RuntimeError('write failure')
+        written.append(target.asin)
+        return 1
+
+    monkeypatch.setattr(cli, 'download_image', download)
+    monkeypatch.setattr(cli, 'collect', collect)
+    monkeypatch.setattr(cli, 'run_claude', decision)
+    monkeypatch.setattr(cli, 'write_candidates', write)
+    result = cli.run(TestRun()._args(), repository=FakeRepository({}))
+
+    assert visited == ['B000000001', 'B000000002']
+    assert written == ['B000000002']
+    assert result == (2 if stage == 'captcha' else 1)
+    assert not SupplierSkips.load(tmp_path / 'skips.json').contains('B000000001')

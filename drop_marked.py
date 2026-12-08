@@ -14,6 +14,7 @@ from src.infrastructure.sheet_repository import GoogleSheetRepository
 from src.usecases.drop_marked import (
     ASIN_CODE,
     MARK_DESTINATIONS,
+    PRIORITY_MARK,
     plan_transfer,
     marked_row_numbers,
 )
@@ -26,9 +27,10 @@ logger = logging.getLogger("drop_marked")
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="A列の印（d=候補外、s=季節商品、p=保留）ごとに行を移し、元タブから削除する"
+        description="A列の印（d=候補外、s=季節商品、p=保留、r=優先）ごとに行を移し、元タブから削除する"
     )
     parser.add_argument("--sheet", help="対象タブ（省略時は移動先と非候補タブを除くすべて）")
+    parser.add_argument("--mark", choices=MARK_DESTINATIONS, help="指定した印だけを処理する")
     parser.add_argument("--dry-run", action="store_true", help="移さず対象だけ表示する")
     parser.add_argument("--debug", action="store_true", help="DEBUGログを出力する")
     return parser.parse_args()
@@ -41,22 +43,29 @@ def build_repository() -> GoogleSheetRepository:
     )
 
 
-def resolve_sheets(args: argparse.Namespace, repository: GoogleSheetRepository) -> list[str]:
-    if args.sheet:
-        return [args.sheet]
-    return candidate_sheets(repository.sheet_titles())
-
-
 def run(args: argparse.Namespace, repository: GoogleSheetRepository | None = None) -> int:
     load_dotenv(PROJECT_ROOT / ".env")
     repository = repository or build_repository()
 
     total_moved = 0
 
-    for sheet in resolve_sheets(args, repository):
-        # 印ごとに読み直す。前の印の行を消すと行番号がずれる
+    selected_mark = getattr(args, "mark", None)
+    titles = [args.sheet] if args.sheet else repository.sheet_titles()
+    sheets = titles if args.sheet else candidate_sheets(titles)
+    sources = dict.fromkeys(sheets + (["リリース"] if "リリース" in titles else []))
+    for sheet in sources:
+        values = None
         for mark, destination in MARK_DESTINATIONS.items():
-            total_moved += drop_sheet(args, sheet, mark, destination, repository)
+            if (selected_mark and selected_mark != mark) or sheet == destination:
+                continue
+            if sheet == "リリース" and mark != PRIORITY_MARK and not args.sheet:
+                continue
+            if values is None:
+                values = repository.read_values(sheet)
+            moved = drop_sheet(args, sheet, mark, destination, repository, values)
+            total_moved += moved
+            if moved and not args.dry_run:
+                values = None
 
     logger.info("完了しました", extra={"context": {"moved": total_moved}})
     return 0
@@ -68,8 +77,8 @@ def drop_sheet(
     mark: str,
     destination: str,
     repository: GoogleSheetRepository,
+    values: list[list],
 ) -> int:
-    values = repository.read_values(sheet)
     row_numbers = marked_row_numbers(values, mark)
     if not row_numbers:
         return 0
@@ -83,7 +92,9 @@ def drop_sheet(
     if args.dry_run:
         return len(row_numbers)
 
-    plan = plan_transfer(values, repository.read_values(destination), row_numbers)
+    plan = plan_transfer(
+        values, repository.read_values(destination), row_numbers, clear_priority_mark=mark == PRIORITY_MARK
+    )
     repository.ensure_rows(destination, max(plan))
     repository.apply_updates(destination, plan)
     repository.delete_rows(sheet, row_numbers)

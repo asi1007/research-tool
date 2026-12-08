@@ -19,6 +19,7 @@ from src.domain.value_objects.discovery_band import (
 from src.infrastructure.env import require_env
 from src.infrastructure.keepa_client import KeepaClient
 from src.infrastructure.logging_config import configure_logging
+from src.infrastructure.research_commands import search_volume_command
 from src.infrastructure.sheet_repository import GoogleSheetRepository
 from src.usecases.discover_products import (
     known_asins,
@@ -79,7 +80,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--no-keywords",
         action="store_true",
-        help="M列『検索ワード』とY列『広告単価』の書き込みを行わない",
+        help="検索ワード・広告単価・月間検索数の補完を行わない",
     )
     parser.add_argument(
         "--no-shorten",
@@ -243,6 +244,7 @@ def complete_rows(args: argparse.Namespace, sheet: str) -> int:
         (False, formula_command(sheet)),
         (args.no_shorten, shorten_command(sheet)),
         (args.no_keywords, keyword_command(sheet)),
+        (args.no_keywords, search_volume_command(sheet)),
         (args.no_seasonal, seasonal_command(sheet)),
     ):
         if skipped:

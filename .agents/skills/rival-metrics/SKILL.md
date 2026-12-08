@@ -10,6 +10,10 @@ description: 競合ASINに月販・価格・レビュー数・評価を付け、
 **有料ツールを使わない。** セラースプライトや Jungle Scout の類は要らない。
 すべて既に契約済みの Keepa と、無料の Amazon 公式API（SP-API / Ads API）だけで足りる。
 
+## OEMの位置を探すとき
+
+ASIN・Amazon URL・1688 URLからOEMのタブや行を探す場合は、[oem-locate](../oem-locate/SKILL.md)の `locate_rows.py` を使う。複数商品をまとめて渡し、全タブ・全行をその場のスクリプトやLLMで再走査しない。業務CLIに既存の行再解決処理がある場合はそのまま使う。
+
 ## 何がタダで取れるか
 
 | 欲しいもの | 取り方 | 費用 |

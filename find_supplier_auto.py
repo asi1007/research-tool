@@ -148,6 +148,7 @@ def run(args: argparse.Namespace, repository: GoogleSheetRepository | None = Non
     written_rows = 0
     empty_asins: list[str] = []
     found_count = 0
+    exit_code = 0
     for index, (sheet, target) in enumerate(batch):
         if index and args.interval:
             time.sleep(args.interval)
@@ -163,43 +164,43 @@ def run(args: argparse.Namespace, repository: GoogleSheetRepository | None = Non
                     time.sleep(args.interval),
                 ),
             )
+            empty_reason = skip_reason_for(scraped)
+            if empty_reason is not None:
+                # 候補ゼロを claude に投げても飛ばす判断しか返らない。遮断と区別できたら最後にまとめて記録する
+                empty_asins.append(target.asin)
+                logger.info("候補が出ません", extra={"context": {"asin": target.asin}})
+                continue
+            found_count += 1
+
+            prompt = build_decision_prompt(target, scraped)
+            if args.dry_run:
+                print(prompt)
+                continue
+
+            code, output = run_claude(prompt, args.timeout)
+            if code != 0:
+                # claude 側の一時障害。飛ばす記録に残すと次回以降も調べられなくなる
+                logger.error(
+                    "判断を取れません",
+                    extra={"context": {"asin": target.asin, "output": output[-200:]}},
+                )
+                continue
+
+            decided, skip_reason = parse_decision(output)
+            if skip_reason is not None:
+                skips.add(target.asin, skip_reason)
+                logger.info("飛ばします", extra={"context": {"asin": target.asin, "reason": skip_reason}})
+                continue
+            written_rows += 1 if write_candidates(sheet, target, decided, repository) else 0
+
         except CaptchaError:
-            # キャプチャは人が通すしかない。ここで止めてラッパーから Slack へ流す
-            logger.error("CAPTCHA_STOP キャプチャで止まりました", extra={"context": {"asin": target.asin}})
-            skips.save(SKIPS_PATH)
-            return EXIT_CAPTCHA
-        except Exception as error:  # noqa: BLE001 - 1件の失敗で残りを止めない
-            logger.error("1688を開けません", extra={"context": {"asin": target.asin, "error": str(error)}})
+            logger.warning("キャプチャのため次の商品へ進みます", extra={"context": {"asin": target.asin}})
+            exit_code = EXIT_CAPTCHA
             continue
-
-        empty_reason = skip_reason_for(scraped)
-        if empty_reason is not None:
-            # 候補ゼロを claude に投げても飛ばす判断しか返らない。遮断と区別できたら最後にまとめて記録する
-            empty_asins.append(target.asin)
-            logger.info("候補が出ません", extra={"context": {"asin": target.asin}})
+        except Exception:  # noqa: BLE001 - 商品単位で失敗を記録し、後続を継続する
+            logger.exception("仕入先調査に失敗したため次の商品へ進みます", extra={"context": {"asin": target.asin}})
+            exit_code = exit_code or 1
             continue
-        found_count += 1
-
-        prompt = build_decision_prompt(target, scraped)
-        if args.dry_run:
-            print(prompt)
-            continue
-
-        code, output = run_claude(prompt, args.timeout)
-        if code != 0:
-            # claude 側の一時障害。飛ばす記録に残すと次回以降も調べられなくなる
-            logger.error(
-                "判断を取れません",
-                extra={"context": {"asin": target.asin, "output": output[-200:]}},
-            )
-            continue
-
-        decided, skip_reason = parse_decision(output)
-        if skip_reason is not None:
-            skips.add(target.asin, skip_reason)
-            logger.info("飛ばします", extra={"context": {"asin": target.asin, "reason": skip_reason}})
-            continue
-        written_rows += 1 if write_candidates(sheet, target, decided, repository) else 0
 
     if looks_blocked(len(empty_asins), found_count):
         logger.error(
@@ -216,7 +217,7 @@ def run(args: argparse.Namespace, repository: GoogleSheetRepository | None = Non
         "終わりました",
         extra={"context": {"written": written_rows, "skipped": len(empty_asins)}},
     )
-    return 0
+    return exit_code
 
 
 def main() -> int:

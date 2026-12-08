@@ -159,3 +159,71 @@ class TestPlanColumnInsert:
 
         with pytest.raises(ValueError, match="TITLE_SELL"):
             plan_column_insert(["ASIN_SELL"], after_code="TITLE_SELL", new_code="RIVAL_RANK")
+
+
+class TestInsertRowFormats:
+    def test_inserted_rows_inherit_product_format_below(self) -> None:
+        from types import SimpleNamespace
+        from src.infrastructure.sheet_repository import GoogleSheetRepository
+
+        class Spreadsheet:
+            def __init__(self) -> None:
+                self.requests: list[dict] = []
+
+            def worksheet(self, name: str) -> object:
+                return SimpleNamespace(id=123)
+
+            def batch_update(self, body: dict) -> None:
+                self.requests.extend(body["requests"])
+
+        sheet = Spreadsheet()
+        repository = GoogleSheetRepository.__new__(GoogleSheetRepository)
+        repository.spreadsheet = sheet
+        repository.product_start_row = lambda name: 4
+        repository.insert_rows_at("優先", 4, 2)
+
+        request = sheet.requests[0]["insertDimension"]
+        assert request["range"]["startIndex"] == 3
+        assert request["inheritFromBefore"] is False
+
+
+def test_product_start_is_below_filter_header() -> None:
+    from types import SimpleNamespace
+    from src.infrastructure.sheet_repository import GoogleSheetRepository
+
+    class Spreadsheet:
+        def worksheet(self, name: str) -> object:
+            return SimpleNamespace(id=123)
+
+        def fetch_sheet_metadata(self, params: dict) -> dict:
+            return {"sheets": [{"properties": {"sheetId": 123}, "basicFilter": {"range": {"startRowIndex": 3}}}]}
+
+    repository = GoogleSheetRepository.__new__(GoogleSheetRepository)
+    repository.spreadsheet = Spreadsheet()
+    assert repository.product_start_row("優先") == 5
+
+
+def test_product_start_without_filter_preserves_three_header_rows() -> None:
+    from types import SimpleNamespace
+    from src.infrastructure.sheet_repository import GoogleSheetRepository
+
+    class Spreadsheet:
+        def worksheet(self, name: str) -> object:
+            return SimpleNamespace(id=123)
+
+        def fetch_sheet_metadata(self, params: dict) -> dict:
+            return {"sheets": [{"properties": {"sheetId": 123}}]}
+
+    repository = GoogleSheetRepository.__new__(GoogleSheetRepository)
+    repository.spreadsheet = Spreadsheet()
+    assert repository.product_start_row("自動調査500円以下") == 4
+
+
+def test_reject_insertion_above_product_start() -> None:
+    import pytest
+    from src.infrastructure.sheet_repository import GoogleSheetRepository
+
+    repository = GoogleSheetRepository.__new__(GoogleSheetRepository)
+    repository.product_start_row = lambda name: 5
+    with pytest.raises(ValueError, match="フィルタ"):
+        repository.insert_rows_at("優先", 4, 1)

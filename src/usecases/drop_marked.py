@@ -15,8 +15,13 @@ from src.usecases.formula_filler import rebase_formula
 DROP_MARK = "d"
 SEASONAL_MARK = "s"
 PENDING_MARK = "p"
+PRIORITY_MARK = "r"
+PRIORITY_MARK_ALIASES = frozenset({PRIORITY_MARK, "り", "リ", "ri"})
+PRIORITY_SHEET = "優先"
+GROUP_CODE = "OEM_GROUP_NAME"
 # A列の印ごとの移動先。どのタブも既知ASINの突合対象なので、移した商品は二度と積まれない
 MARK_DESTINATIONS: dict[str, str] = {
+    PRIORITY_MARK: PRIORITY_SHEET,
     DROP_MARK: REJECTED_SHEET,
     SEASONAL_MARK: SEASONAL_SHEET,
     PENDING_MARK: PENDING_SHEET,
@@ -33,7 +38,10 @@ def _cell(row: list, index: int) -> str:
 
 
 def _has_mark(value: str, mark: str) -> bool:
-    return unicodedata.normalize("NFKC", value).strip().lower() == mark
+    normalized = unicodedata.normalize("NFKC", value).strip().lower()
+    if mark == PRIORITY_MARK:
+        return normalized in PRIORITY_MARK_ALIASES
+    return normalized == mark
 
 
 def marked_row_numbers(values: list[list], mark: str = DROP_MARK) -> list[int]:
@@ -41,12 +49,24 @@ def marked_row_numbers(values: list[list], mark: str = DROP_MARK) -> list[int]:
     if asin_index is None:
         return []
 
-    return [
+    marked = [
         HEADER_ROWS + offset + 1
         for offset, row in enumerate(values[HEADER_ROWS:])
         if _has_mark(_cell(row, MARK_COLUMN_INDEX), mark)
         and Asin.parse(_cell(row, asin_index)) is not None
     ]
+
+    group_index = ColumnCodes(values).index_of(GROUP_CODE)
+    if mark != PRIORITY_MARK or group_index is None or not marked:
+        return marked
+
+    groups = {_cell(values[number - 1], group_index) for number in marked} - {""}
+    grouped = {
+        number
+        for number, row in enumerate(values[HEADER_ROWS:], start=HEADER_ROWS + 1)
+        if _cell(row, group_index) in groups and Asin.parse(_cell(row, asin_index)) is not None
+    }
+    return sorted(grouped.union(marked))
 
 
 def build_transfer_rows(
@@ -79,7 +99,7 @@ def _column_letter_map(values: list[list], target_values: list[list]) -> dict[st
 
 
 def plan_transfer(
-    values: list[list], target_values: list[list], row_numbers: list[int]
+    values: list[list], target_values: list[list], row_numbers: list[int], *, clear_priority_mark: bool = False
 ) -> dict[int, dict[int, object]]:
     # 行番号は移動先を書く直前に読んだ target_values から決める。先に読んだものを使い回すと、
     # 別のタブから移した行を上書きする
@@ -93,6 +113,8 @@ def plan_transfer(
         target_row = start + offset + 1
         cells: dict[int, object] = {}
         for index, cell in enumerate(row):
+            if clear_priority_mark and index == MARK_COLUMN_INDEX and _has_mark(str(cell), PRIORITY_MARK):
+                continue
             if not str(cell).strip():
                 continue
             if str(cell).startswith("="):

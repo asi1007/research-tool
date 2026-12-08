@@ -1,0 +1,4 @@
+interface:
+  display_name: "国内調達先調査"
+  short_description: "国内の卸・通販の会員価格と送料を比較し、安い仕入先をOEMシートへ記入する"
+  default_prompt: "$domestic-sourcing でこの商品の国内仕入先を調べ、会員価格・送料を比較して安い候補をOEMシートに記入して。"

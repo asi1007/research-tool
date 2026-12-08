@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import IO
 
 from src.infrastructure.logging_config import configure_logging
+from src.infrastructure.research_commands import search_volume_command
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 DISCOVER_MAX_LOOKUPS = 150
@@ -79,6 +80,8 @@ def steps(args: argparse.Namespace) -> list[list[str]]:
         drop_command(args.sheet),
         fetch_command(args.sheet),
         formula_command(args.sheet),
+        [sys.executable, str(PROJECT_ROOT / "fill_keywords.py"), *_sheet_option(args.sheet)],
+        search_volume_command(args.sheet),
         supplier_command(args.sheet),
     ]
     if args.discover:
@@ -115,7 +118,7 @@ def run(args: argparse.Namespace) -> int:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="リサーチシートの印の移動・商品情報・数式・仕入先を順に更新する"
+        description="リサーチシートの印の移動・商品情報・数式・検索ワード・検索数・仕入先を順に更新する"
     )
     parser.add_argument("--sheet", help="対象タブ（省略時は各工程の既定＝自動調査タブすべて）")
     parser.add_argument(

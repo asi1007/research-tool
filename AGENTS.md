@@ -160,7 +160,7 @@ JSON で返し、`find_supplier_auto.py` が候補選びを `Codex --print` に�
   `テンプレ(新)` `idea` と移動先3つ）は増えない。**対象を数え上げると必ず漏れる**
 - **検索ワード(M)と広告単価(Y)は Amazon Ads API の推奨キーワードから入れる。** 資格情報は
   `data-engineer/dwld-ad-data/.env` を `AD_CREDENTIALS_ENV` 経由で借りる。**`bid` は円の1/100**（9700→97円）。
-  **N列『検索数』は公式APIに存在しない**（セラースプライトの手入力のまま）
+  **N列『検索数』は `fill_search_volume.py` がセラースプライトから自動補完する。** 認証・対象月・既存値保護は `market-research` スキルを参照。
 - **検索順位(BT)は Brand Analytics の検索キーワードレポートから取る。** `searchFrequencyRank` は
   検索数ではなく順位。**`dataStartTime` が日曜でないと FATAL**。43万語超・数十MBあるので週単位でキャッシュする
 - **`releaseDate` は 0 の商品が大半で使えない。** 発売日の判定は `listedSince`（Amazon 出品日）
@@ -205,7 +205,7 @@ ASIN 列には素の ASIN と商品URLが混在するので、**URL だけの行
 | ラベル | 時刻 | 実行 |
 |---|---|---|
 | `com.wada.market-research` | 毎日 6:30 | `update_research.py --discover` |
-| `com.wada.update-research` | 0:40・3:40・9:40・…（3時間おき、6:30 を避けて 6:40 は無し） | `update_research.py` |
+| `com.wada.update-research` | 毎時40分（1時間おき） | `update_research.py` |
 
 - **シートを触る入口をこの1本に絞ってある。** 以前は `com.wada.drop-marked`（3時間おき :10）と
   `com.wada.find-supplier`（同 :40）が別ジョブで、`com.wada.market-research`（6:30）とは
