@@ -1,0 +1,4 @@
+interface:
+  display_name: "Amazon 競合比較"
+  short_description: "自社と競合の全商品画像と90日の販売指標を並べ、改善案を絞る"
+  default_prompt: "$rival-compare で自社と競合のAmazon商品を比較して販売改善案を出して"
