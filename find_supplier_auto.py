@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import subprocess
 import sys
 import time
@@ -33,7 +34,7 @@ from src.usecases.select_supplier_targets import select_targets
 PROJECT_ROOT = Path(__file__).resolve().parent
 SKIPS_PATH = PROJECT_ROOT / "data" / "supplier_skips.json"
 IMAGE_DIR = PROJECT_ROOT / "data" / "supplier_images"
-CLAUDE_BIN = Path("/opt/homebrew/bin/claude")
+CLAUDE_BIN = os.getenv("CLAUDE_BIN", "claude")
 # 1商品あたり5〜8手。5件で20分前後かかる
 DEFAULT_TIMEOUT_SECONDS = 2400
 # 連続で叩くとキャプチャが出る。12件を間隔なしで回して7件目で止まった（2026-09-19）
