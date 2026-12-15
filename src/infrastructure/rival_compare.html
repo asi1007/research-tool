@@ -1,0 +1,55 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Amazon｜販売と商品画像の比較</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#f3f5f6;color:#193448;font:15px/1.75 system-ui,sans-serif;max-width:1100px;padding:22px}h1,h2,h3,p{margin:0 0 10px}h1{font-size:clamp(24px,4vw,38px)}h2{margin-top:34px}h3{font-size:17px}small,summary{color:#536979}a{color:#106a73;text-underline-offset:4px}nav{display:flex;gap:20px;background:#f3f5f6ee;padding:12px 0;position:sticky;top:0;z-index:2;flex-wrap:wrap}section{scroll-margin-top:75px}.card,details{background:white;border:1px solid #dde5e9;border-radius:15px;padding:18px;margin:10px 0;overflow:auto}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.pair>div{min-width:0}.own,.other{border-top:4px solid var(--c);color:var(--c);padding-top:10px;font-weight:700}.own{--c:#007a74}.other{--c:#b25024}.hero{background:#13364c;color:white;padding:24px;border-radius:18px}.hero small{color:#acdfe1}img{width:100%;max-height:480px;object-fit:contain;cursor:zoom-in;display:block}dialog{border:none;padding:0;border-radius:12px}dialog img{max-height:92vh;cursor:zoom-out;max-width:95vw}dialog::backdrop{background:#132b3dd9}table{font-size:14px;white-space:nowrap;border-collapse:collapse;width:100%;margin:10px 0}th,td{padding:8px;text-align:right;border-bottom:1px solid #e6eaed}th:first-child,td:first-child{text-align:left}th{background:#eef4f5}svg{width:100%;display:block}input{width:100%;accent-color:#007a74}.axis{display:flex;justify-content:space-between;color:#617181;font-size:12px}summary{cursor:pointer}button{cursor:pointer;border:1px solid #ccdadd;border-radius:16px;background:white;color:#005956;padding:6px 14px}.compact img{height:115px}.label{font-size:12px;font-weight:bold;letter-spacing:.12em;color:#007a74}@media(max-width:610px){body{padding:10px;font-size:14px}.card,details{padding:10px}.pair{gap:7px}nav{gap:10px;font-size:13px}.hero{padding:15px}h3{font-size:15px}}
+</style>
+<div class="label" id="stamp"></div><h1>Amazon 販売・商品画像比較</h1>
+<nav><a href="#overview">要点</a><a href="#trend">90日の推移</a><a href="#gallery">商品画像</a><a href="#aplus">A+</a><a href="#plan">改善案</a></nav>
+<section id="overview"></section><section id="trend"><h2>90日の推移</h2><p>日付を動かすと各指標が連動します。順位は上ほど上位で、商品ごとに縦軸が異なります。</p></section>
+<section id="gallery"><h2>商品画像を掲載順に比較</h2><button onclick="document.querySelector('#gallery').classList.toggle('compact')">縮小表示を切り替え</button>　画像を押すと拡大</section>
+<section id="aplus"><h2>A+ コンテンツ</h2></section><section id="plan"><h2>改善の優先順位</h2></section>
+<dialog onclick="this.close()"><img alt="拡大表示"></dialog>
+<script type="application/json" id="payload">__DATA__</script>
+<script>
+const {items,dates,notes:n={}}=JSON.parse(document.querySelector('#payload').textContent)
+const el=(parent,tag,text='',cls='')=>{let e=document.createElement(tag);e.className=cls;e.textContent=text;parent.append(e);return e}
+const pair=p=>el(p,'div','','pair'),labels=['自社','競合'],colors=['#007a74','#b25024']
+function table(p,rows){let t=el(p,'table');rows.forEach((r,i)=>{let tr=el(t,'tr');r.forEach(v=>el(tr,i?'td':'th',v))})}
+function blocks(p,rows=[]){for(let [head,body,values] of rows){let c=el(p,'div','','card');el(c,'h3',head);if(values)table(c,values);el(c,'p',body)}}
+stamp.textContent='AMAZON JP　 /　'+dates[0]+' — '+dates.at(-1)+'　 JST'
+if(n.head){let h=el(overview,'div','','hero');el(h,'h3',n.head);el(h,'div',n.lead)}
+let topPair=pair(overview)
+items.forEach((x,i)=>{let box=el(topPair,'div','','card');el(box,'a',labels[i]+' ↗ '+x.category,i?'other':'own').href=x.url;el(box,'p',x.title);el(box,'small',x.source+' ｜ 商品画像 '+x.images.length+'枚・A+ '+x.extra.length+'枚')})
+blocks(overview,n.overview)
+let box=el(trend,'div','','card'),dateLabel=el(box,'b'),slider=el(box,'input')
+slider.type='range';slider.min=0;slider.max=slider.value=dates.length-1;slider.value=slider.max;slider.setAttribute('aria-label','集計日')
+const fields=Object.keys(items[0].series),charts=[]
+const fmt=v=>v==null?'—':v.toLocaleString('ja-JP')
+for(let key of fields){
+ el(box,'h3',key);let grid=pair(box)
+ items.forEach((item,i)=>{
+ let v=item.series[key],w=v.filter(x=>x!=null),c=el(grid,'div'),title=el(c,'div','',i?'other':'own')
+ let max=Math.max(...w,1),min=Math.min(...w,max),rank=key.includes('順位')
+ let y=a=>{let k=(a-min)/(max-min||1);return 8+94*(rank?k:1-k)}
+ let d='',last=null
+ v.forEach((a,j)=>{if(a!=null)d+=(last==null?'M'+5*j+' '+y(a):'H'+5*j+'V'+y(a))+'h4';last=a})
+ let svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 450 110')
+ svg.innerHTML='<rect width="450" height="110" fill="#f6f8fa"/><path stroke="'+colors[i]+'" stroke-width="2.5" fill="none" d="'+d+'"/><line y2="110" stroke="#334d60" stroke-dasharray="4 3"/>'
+ c.append(svg);el(c,'small',w.length?'範囲 '+fmt(min)+' 〜 '+fmt(max)+'　初回 '+dates[v.findIndex(a=>a!=null)].slice(5):'記録なし')
+ charts.push(j=>{title.textContent=labels[i]+'　'+fmt(v[j]);let l=svg.lastChild;l.setAttribute('x1',5*j+2);l.setAttribute('x2',5*j+2)})
+ svg.onclick=e=>{slider.value=Math.floor(e.offsetX/svg.clientWidth*v.length);slider.oninput()}
+ })
+}
+slider.oninput=()=>{dateLabel.textContent=dates[slider.value];charts.forEach(f=>f(+slider.value))};slider.oninput()
+el(box,'p','Keepaの変更履歴を日本時間の日末時点で集計。当日は取得時点。変更がない日は前値を使用し、記録前・欠測は空白。新品価格とPrime限定価格は別系列で、購入時の適用価格は不明。過去1か月の購入表示は概数で、日販や実売数ではありません。')
+let details=el(trend,'details');el(details,'summary','日別の数値を開く')
+for(let [i,x] of items.entries()){el(details,'h3',labels[i]+' ｜ '+x.category+'（最終更新 '+x.updated+'）');table(details,[['日付',...fields],...dates.map((day,j)=>[day,...fields.map(k=>fmt(x.series[k][j]))]).reverse()])}
+blocks(trend,n.trend)
+for(let [p,k] of [[gallery,'images'],[aplus,'extra']]){
+ for(let j=0;j<Math.max(...items.map(x=>x[k].length));j++){
+ let c=el(p,'div','','card');el(c,'h3',k==='images'&&j===0?'01　メイン画像':String(j+1).padStart(2,'0'));let g=pair(c)
+ items.forEach((x,i)=>{let b=el(g,'div');el(b,'div',labels[i],i?'other':'own');if(!x[k][j])return el(b,'small','該当画像なし');let img=el(b,'img');img.src=x[k][j];img.alt=labels[i]+' '+(j+1);img.onclick=()=>{let m=document.querySelector('dialog');m.firstChild.src=img.src;m.showModal()}})
+ if(n[k]?.[j])el(c,'p',n[k][j])
+ }}
+blocks(plan,n.plan)
+</script></html>
