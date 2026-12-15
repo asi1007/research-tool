@@ -5,7 +5,7 @@ description: OEM調査結果を類似商品グループごとの最小原価が�
 
 # OEM調査結果の順序入れ替え
 
-作業ディレクトリは `~/Documents/automation/marketar/research-tool`。
+作業ディレクトリは `marketar/research-tool`。
 ユーザーが指定しない限り、実行範囲・類似判定・対象外タブは [group-similar](../group-similar/SKILL.md) に従う。
 
 ## 並びの基準
@@ -27,9 +27,9 @@ description: OEM調査結果を類似商品グループごとの最小原価が�
 3. 次のCLIで数値を取得し、適用用JSONを作る。列解決・最小値計算・ソートをLLMや使い捨てスクリプトで再実装しない。
 
 ```bash
-.venv/bin/python sort_oem.py --inventory /tmp/oem-inventory.json --groups /tmp/oem-groups.json --out /tmp/oem-sorted.json
-.venv/bin/python bulk_sort_oem.py --inventory /tmp/oem-inventory.json --groups /tmp/oem-sorted.json --dry-run
-.venv/bin/python bulk_sort_oem.py --inventory /tmp/oem-inventory.json --groups /tmp/oem-sorted.json
+uv run --locked python sort_oem.py --inventory /tmp/oem-inventory.json --groups /tmp/oem-groups.json --out /tmp/oem-sorted.json
+uv run --locked python bulk_sort_oem.py --inventory /tmp/oem-inventory.json --groups /tmp/oem-sorted.json --dry-run
+uv run --locked python bulk_sort_oem.py --inventory /tmp/oem-inventory.json --groups /tmp/oem-sorted.json
 ```
 
 `oem-sorted.json` は適用用にタブ単位で連結された計画なので、類似分類として再利用しない。元の判定JSONを保持する。

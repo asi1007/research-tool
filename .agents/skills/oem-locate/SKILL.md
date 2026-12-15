@@ -8,8 +8,8 @@ description: OEMシートでASIN・Amazon商品URL・1688商品URLからタブ�
 検索処理は既存CLIに任せる。対象商品をまとめて1回で渡す。
 
 ```bash
-cd ~/Documents/automation/marketar/research-tool
-.venv/bin/python locate_rows.py <ASINまたは商品URL…>
+cd marketar/research-tool
+uv run --locked python locate_rows.py <ASINまたは商品URL…>
 ```
 
 - 引数のURLは引用符で囲む。Amazon.co.jp商品URLと1688のoffer URLに対応する。短縮URLは展開してから渡す。

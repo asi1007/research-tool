@@ -38,7 +38,7 @@ ASIN・Amazon URL・1688 URLからOEMのタブや行を探す場合は、[oem-lo
 **どの候補・どの規格を選ぶかだけを判断する。**
 
 ```bash
-.venv/bin/python find_supplier_search.py --asin <ASIN> --image-url <画像URL>   # JSONで候補と規格表が返る
+uv run --locked python find_supplier_search.py --asin <ASIN> --image-url <画像URL>   # JSONで候補と規格表が返る
 ```
 
 - 候補10件（offerId・タイトル・会社・省・カード価格）と、上位5件の規格表（规格ごとの価格）が入る
@@ -119,12 +119,12 @@ CAPTCHAの手動通過をユーザーに依頼する前に、普段のChromeへ�
 - 数量単位（`个`・`件`・`盒`・`套`など）と「以上」の表記を保持し、商品URL・確認日とともに備考へ記録する。例：`已售10万+个（商品ページ表示、確認日YYYY-MM-DD）`。単位が異なる候補を個数へ根拠なく換算しない。
 - 販売実績が多くても、サイズ・色・材質・入数の不一致を採用理由にしない。ユーザーが仕入先を指定した場合はその指定を優先し、実績表示は確認して記録する。
 
-仕入先の販売実績による選定は、[find-supplierスキルの「販売実績の多い仕入先を探す」](/Users/wadaatsushi/.codex/skills/find-supplier/SKILL.md)に従う。
+仕入先の販売実績による選定は、[find-supplierスキルの「販売実績の多い仕入先を探す」](SKILL.md)に従う。
 
 ## Step 1: 対象行を出す
 
 ```bash
-.venv/bin/python find_supplier.py targets --sheet "<シート名>" --limit 10
+uv run --locked python find_supplier.py targets --sheet "<シート名>" --limit 10
 ```
 
 購入先が空で画像がある行だけが返る。0件なら終了する。
@@ -136,8 +136,8 @@ CAPTCHAの手動通過をユーザーに依頼する前に、普段のChromeへ�
 まだ商品情報を取っていないので対象外になる。その場合は先に取得する。
 
 ```bash
-.venv/bin/python fetch_products.py --sheet "<シート名>" --count-only   # 未取得の行数を数える
-.venv/bin/python fetch_products.py --sheet "<シート名>" --limit 3      # 上から3行だけ取得
+uv run --locked python fetch_products.py --sheet "<シート名>" --count-only   # 未取得の行数を数える
+uv run --locked python fetch_products.py --sheet "<シート名>" --limit 3      # 上から3行だけ取得
 ```
 
 **行番号は指定できない。** シート先頭から未取得の行を順に処理するので、
@@ -322,7 +322,7 @@ https://detail.1688.com/offer/{offerId}.html
 日本語と中国語でラベルの呼び方が違う（「長さ」と「高」）ため目視では取り違える。
 
 ```bash
-.venv/bin/python check_size.py <ASIN> --supplier-text "<規格名・属性・説明文>"
+uv run --locked python check_size.py <ASIN> --supplier-text "<規格名・属性・説明文>"
 ```
 
 **寸法は規格表に無いことが多く、商品説明画像に焼き込まれている。**

@@ -10,7 +10,7 @@ description: Amazon.co.jpの指定2商品を比較して販売改善を考える
 automation の `marketar/research-tool` で実行する。出力先は商品と日付で一意にし、既存の分析を上書きしない。
 
 ```bash
-python3 rival_compare.py "$OWN" "$RIVAL" --out "$REPORT"
+uv run --locked python rival_compare.py "$OWN" "$RIVAL" --out "$REPORT"
 ```
 
 Playwright headlessでHTMLを開き、両商品のリンク、バリエーション、商品画像とA+の枚数・表示順・読込、日付スライダーを確認する。Keepa代替時、A+が空の時はAmazonの現行ページで照合する。取得できない画像を「掲載なし」と断定しない。全画像を実際に見て、縮小時の見え方、用途、付属品、購入前の不安、掲載上の問題を比較する。
@@ -22,7 +22,7 @@ Playwright headlessでHTMLを開き、両商品のリンク、バリエーショ
 UTF-8 JSONに head（結論）、lead（根拠）、overview・trend・plan（各々が [見出し,本文,任意の表] の配列。表は先頭が見出しの二次元配列）、images・extra（商品画像・A+の掲載順ごとのコメント文字列配列）を記入。未確認項目は省略可。商品へのリンクはCLIが自動で付ける。本文には商品名を使う。
 
 ```bash
-python3 rival_compare.py "$OWN" "$RIVAL" --out "$REPORT" --reuse --notes "$NOTES"
+uv run --locked python rival_compare.py "$OWN" "$RIVAL" --out "$REPORT" --reuse --notes "$NOTES"
 ```
 
 同じ取得結果で分析を反映し、PC・スマホ幅の表示を再確認する。ブラウザでHTMLを表示し、リンクと優先施策、測定方法、未確認事項を報告する。

@@ -5,16 +5,16 @@ description: Amazon.co.jpのセラーURLから出品商品を全ページ調査�
 
 # セラー商品調査
 
-作業場所は `/Users/wadaatsushi/Documents/automation/marketar/research-tool`。プロジェクトの `CLAUDE.md` を読む。
+作業場所は `marketar/research-tool`。プロジェクトの `CLAUDE.md` を読む。
 
 対象は渡されたセラーの出品一覧。全市場の新商品探索や1688仕入先調査へは広げない。ユーザーが範囲を指定したら、その範囲を優先する。
 
 ```bash
-.venv/bin/python seller_research.py collect '<セラーURL>' --output data/seller_<セラーID>_<YYYY-MM-DD>.json
-.venv/bin/python seller_research.py write data/seller_<セラーID>_<YYYY-MM-DD>.json --dry-run
-.venv/bin/python seller_research.py write data/seller_<セラーID>_<YYYY-MM-DD>.json
-.venv/bin/python fetch_products.py --sheet 商品調査_<セラーID> --interval auto --checkpoint 5
-.venv/bin/python seller_research.py formulas --sheet 商品調査_<セラーID>
+uv run --locked python seller_research.py collect '<セラーURL>' --output data/seller_<セラーID>_<YYYY-MM-DD>.json
+uv run --locked python seller_research.py write data/seller_<セラーID>_<YYYY-MM-DD>.json --dry-run
+uv run --locked python seller_research.py write data/seller_<セラーID>_<YYYY-MM-DD>.json
+uv run --locked python fetch_products.py --sheet 商品調査_<セラーID> --interval auto --checkpoint 5
+uv run --locked python seller_research.py formulas --sheet 商品調査_<セラーID>
 ```
 
 - `collect` はPlaywright headlessで「次へ」がなくなるまで取得する。空一覧・ページ巡回異常・ページ上限到達はエラーにし、途中一覧を登録しない。画面に結果件数があるときは取得件数と照合する。バリエーション全子ASINや在庫切れ商品の全数を保証する調査ではない。

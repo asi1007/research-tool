@@ -21,7 +21,7 @@ ASIN・Amazon URL・1688 URLからOEMのタブや行を探す場合は、[oem-lo
 
 ```bash
 cd marketar/research-tool
-.venv/bin/python check_size.py <ASIN> --supplier-text "<1688側の規格名・属性・説明文>"
+uv run --locked python check_size.py <ASIN> --supplier-text "<1688側の規格名・属性・説明文>"
 ```
 
 仕入先側のテキストは、次の順に探して**見つかった時点で止める**。

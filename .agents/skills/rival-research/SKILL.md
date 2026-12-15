@@ -36,19 +36,19 @@ ASIN・Amazon URL・1688 URLからOEMのタブや行を探す場合は、[oem-lo
 
 ```bash
 # 1. 3経路をブラウザで読む（商品ページ・検索結果・カテゴリランキング）
-.venv/bin/python rival_research.py collect <ASIN> --out /tmp/rivals.json
+uv run --locked python rival_research.py collect <ASIN> --out /tmp/rivals.json
 # 発売直後など自社から売れ筋が取れない場合
-.venv/bin/python rival_research.py collect <自社ASIN> --keyword "<検索語>" --ranking-asin <同一カテゴリの競合ASIN> --out /tmp/rivals.json
+uv run --locked python rival_research.py collect <自社ASIN> --keyword "<検索語>" --ranking-asin <同一カテゴリの競合ASIN> --out /tmp/rivals.json
 
 # 2. 出力を見て「ほぼ同一」の候補だけ残した JSON を書く（下記）
 
 # 3. 対象行の直下へ挿入
-.venv/bin/python rival_research.py write <ASIN> --candidates /tmp/rivals.json --dry-run
-.venv/bin/python rival_research.py write <ASIN> --candidates /tmp/rivals.json
+uv run --locked python rival_research.py write <ASIN> --candidates /tmp/rivals.json --dry-run
+uv run --locked python rival_research.py write <ASIN> --candidates /tmp/rivals.json
 
 # 4. 商品情報と数式を埋める
-.venv/bin/python fetch_products.py --sheet "<シート名>" --limit <候補数>
-.venv/bin/python fill_formulas.py --sheet "<シート名>"
+uv run --locked python fetch_products.py --sheet "<シート名>" --limit <候補数>
+uv run --locked python fill_formulas.py --sheet "<シート名>"
 ```
 
 `collect` は経路ごとの候補を順位付きで表示し、**自社 ASIN には `← 自社` を付ける**。
@@ -96,8 +96,8 @@ ASIN・Amazon URL・1688 URLからOEMのタブや行を探す場合は、[oem-lo
 `EXCLUDED_BRANDS` へ足し、`prune` で既存の行を消す。
 
 ```bash
-.venv/bin/python rival_research.py prune --dry-run   # 除外ブランドのライバル行を探す
-.venv/bin/python rival_research.py prune             # 消す
+uv run --locked python rival_research.py prune --dry-run   # 除外ブランドのライバル行を探す
+uv run --locked python rival_research.py prune             # 消す
 ```
 
 `prune` は**順位列が入っている行だけ**を対象にする（自社の行には順位が入らないので消えない）。

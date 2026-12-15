@@ -34,18 +34,19 @@ ASIN・Amazon URL・1688 URLからOEMのタブや行を探す場合は、[oem-lo
 
 ```bash
 # 1. 競合ASINを集める（広告の商品ターゲティング候補が一番早い。100件返る）
-cd /Users/wadaatsushi/Documents/automation/marketar/ad
-.venv/bin/python tools/launch_probe.py <ASIN> --sku <ASIN>=<SKU> > /tmp/probe.txt
+AUTOMATION_ROOT="$PWD"
+cd "$AUTOMATION_ROOT"/marketar/ad
+uv run --locked python tools/launch_probe.py <ASIN> --sku <ASIN>=<SKU> > /tmp/probe.txt
 
 # 2. 月販・価格・レビューを付ける（ASINを拾って Keepa へ）
-cd /Users/wadaatsushi/Documents/automation/marketar/research-tool
-sed -n '/商品ターゲティング/,$p' /tmp/probe.txt | .venv/bin/python rival_metrics.py --limit 20
+cd "$AUTOMATION_ROOT"/marketar/research-tool
+sed -n '/商品ターゲティング/,$p' /tmp/probe.txt | uv run --locked python rival_metrics.py --limit 20
 ```
 
 ASIN を直接並べてもよい。`--json` で機械可読。
 
 ```bash
-.venv/bin/python rival_metrics.py B08L4NBGRC B09FP58BNX --json
+uv run --locked python rival_metrics.py B08L4NBGRC B09FP58BNX --json
 ```
 
 ## 読み方

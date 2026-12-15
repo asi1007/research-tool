@@ -5,7 +5,7 @@ description: OEMリサーチシートでスクイーズなどの類似商品を�
 
 # 類似品をまとめる
 
-作業ディレクトリは `~/Documents/automation/marketar/research-tool`。
+作業ディレクトリは `marketar/research-tool`。
 同じ用途の商品を比較できるように既存の商品行を集約する。商品は削除せず、重複ASINも勝手に消さない。
 
 定期実行は `com.wada.group-similar`。時刻と起動内容の正本は `ops/launchd/com.wada.group-similar.plist`（automationルートからの相対パス）。定期実行では不明な判定をユーザーへ質問せず、その商品を保留して報告する。
@@ -32,10 +32,10 @@ ASIN・Amazon URL・1688 URLからOEMのタブや行を探す場合は、[oem-lo
 ## 実行
 
 ```bash
-.venv/bin/python group_similar.py inventory --out /tmp/similar-inventory.json
+uv run --locked python group_similar.py inventory --out /tmp/similar-inventory.json
 # records の scope と group_name が一致する商品をもとに /tmp/similar-groups.json を作る
-.venv/bin/python group_similar.py apply --inventory /tmp/similar-inventory.json --groups /tmp/similar-groups.json --dry-run
-.venv/bin/python group_similar.py apply --inventory /tmp/similar-inventory.json --groups /tmp/similar-groups.json
+uv run --locked python group_similar.py apply --inventory /tmp/similar-inventory.json --groups /tmp/similar-groups.json --dry-run
+uv run --locked python group_similar.py apply --inventory /tmp/similar-inventory.json --groups /tmp/similar-groups.json
 ```
 
 判定JSONの形式は `{"groups":[{"name":"スクイーズ玩具","members":["タブID:元の行番号","タブID:元の行番号"]}]}`。

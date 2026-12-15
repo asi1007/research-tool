@@ -9,11 +9,11 @@ Keepa Product Finder で「安い・売れてる・出たばかり」の商品�
 
 ## 「A列対処」「A列対応」だけの依頼
 
-OEMリサーチのA列に付けた印の処理として扱い、シート名や対処内容を聞き返す前に既存CLIで対象を確認する。作業ディレクトリは `~/Documents/automation/marketar/research-tool`。
+OEMリサーチのA列に付けた印の処理として扱い、シート名や対処内容を聞き返す前に既存CLIで対象を確認する。作業ディレクトリは `marketar/research-tool`。
 
 ```bash
-.venv/bin/python drop_marked.py --dry-run
-.venv/bin/python drop_marked.py
+uv run --locked python drop_marked.py --dry-run
+uv run --locked python drop_marked.py
 ```
 
 最初のコマンドで対象と移動先を確認してから本実行し、結果の件数・移動先を報告する。対象が0件ならその旨を報告する。印の意味と削除時の注意は下記「A列の印で行を移す」を参照する。A列対処だけの依頼では、新商品探索・商品情報取得・仕入先調査へ進まない。
@@ -27,10 +27,10 @@ ASIN・Amazon URL・1688 URLからOEMのタブや行を探す場合は、[oem-lo
 「仕入先が書いてない方を消して」と指示された場合は、同一タブ・同一ASINで仕入先3枠（`SLOTS` 定義のリンク列）を比較する。仕入先がある行を保持し、その同一ASINの仕入先未記入行だけを削除する。双方に仕入先がある場合は原則保持するが、「仕入先が同じなら片方削除」と指示された場合は `--same-suppliers` を使う。3枠の1688商品URLを商品IDで照合し、追跡パラメータ・順序・同一URLの重複は無視する。同じ候補集合なら情報量が多い行を残し、片方の候補が他方にすべて含まれる場合は候補の揃った行を残す。片方にしかない候補が双方にある場合と、全行が未記入の場合は削除しない。削除対象は依頼されたASIN・タブに限定する。
 
 ```bash
-.venv/bin/python drop_supplierless_duplicates.py <ASIN…> --sheet <タブ名>  # 対象確認
-.venv/bin/python drop_supplierless_duplicates.py <ASIN…> --sheet <タブ名> --apply
+uv run --locked python drop_supplierless_duplicates.py <ASIN…> --sheet <タブ名>  # 対象確認
+uv run --locked python drop_supplierless_duplicates.py <ASIN…> --sheet <タブ名> --apply
 # 仕入先が同じ重複行の削除を指示された場合
-.venv/bin/python drop_supplierless_duplicates.py <ASIN…> --sheet <タブ名> --same-suppliers --apply
+uv run --locked python drop_supplierless_duplicates.py <ASIN…> --sheet <タブ名> --same-suppliers --apply
 ```
 
 定期更新と同時に行削除しない。CLIは更新ロックを確認し、対象のバックアップを残し、書込直前に読み直して下から削除する。残した行の値・仕入先を再読して確認する。行削除で数式の参照行が自動調整されることを考慮する。削除条件を満たさない重複は、削除せず件数を報告する。
@@ -65,7 +65,7 @@ OEM調査表へ登録する商品に色・サイズ・入数などのバリエ�
 - 子ごとの数値を取得できなければ販売個数を **0** とし、備考に「バリエーション別販売個数未取得・判定用0」と明記する。ファミリー合算しか取れない場合も子の販売数は未取得として0扱いにし、合算値は合算と明示して備考に残す。
 - 「100点以上」などの表示は下限値として備考に明記し、正確な100個と断定しない。登録後は各行の子ASIN・仕様・販売個数の対応を再読して確認し、報告にもバリエーション別の個数または未取得を記載する。
 
-バリエーションがある商品のOEM調査表登録は、[market-researchスキルの「バリエーションごとの販売個数を記録する」](/Users/wadaatsushi/.codex/skills/market-research/SKILL.md)に従う。
+バリエーションがある商品のOEM調査表登録は、[market-researchスキルの「バリエーションごとの販売個数を記録する」](SKILL.md)に従う。
 
 ## 実行（この順に最後まで通す）
 
@@ -74,11 +74,11 @@ OEM調査表へ登録する商品に色・サイズ・入数などのバリエ�
 
 ```bash
 # 1. 前回ユーザーが A列に印を付けた行を移す（d=候補外、s=季節商品、p=保留。いずれも次回から候補に出ない）
-.venv/bin/python drop_marked.py --dry-run       # まず対象を見る
-.venv/bin/python drop_marked.py
+uv run --locked python drop_marked.py --dry-run       # まず対象を見る
+uv run --locked python drop_marked.py
 
 # 2〜3. 探索 → 商品情報 → 利益・ROIの数式 → 短縮名 → 検索ワード/広告単価 → 季節商品の振り分け まで一続きに走る
-.venv/bin/python discover_products.py --all-sheets
+uv run --locked python discover_products.py --all-sheets
 ```
 
 ```
@@ -122,8 +122,8 @@ Product Finder は **1ページ11トークン**、実測は **1件1トークン*
 「期間を伸ばして」「期間を外して」「2年以内で」と言われたら、**コードの既定値ではなく CLI オプションで渡す。**
 
 ```bash
-.venv/bin/python discover_products.py --sheet 自動調査500円以下 --max-age-days 1095   # 3年以内
-.venv/bin/python discover_products.py --sheet 自動調査500円以下 --no-age-limit         # 期間を問わない
+uv run --locked python discover_products.py --sheet 自動調査500円以下 --max-age-days 1095   # 3年以内
+uv run --locked python discover_products.py --sheet 自動調査500円以下 --no-age-limit         # 期間を問わない
 ```
 
 - **「今回だけ」ならオプションで渡すだけ。** 定期実行（`--all-sheets`、既定 365日）には影響しない
@@ -211,10 +211,10 @@ OEM追加時は商品名・検索ワード・広告単価に加え、各検索�
 検索数は `discover_products.py` と `update_research.py` が検索ワード補完の後に自動取得する（2026-11-17 指示）。`~/.config/sellersprite/credentials.json` の認証情報でheadlessログインし、セッションはメモリ内だけで利用する。対象月の既定は前月。既存値を保持し、月別キャッシュを再利用する。取得障害は非ゼロで返し、更新全体は仕入先調査を続行する。
 
 ```bash
-.venv/bin/python fill_search_volume.py --dry-run
-.venv/bin/python fill_search_volume.py --sheet <タブ名>
+uv run --locked python fill_search_volume.py --dry-run
+uv run --locked python fill_search_volume.py --sheet <タブ名>
 # 集計月を指定する場合
-.venv/bin/python fill_search_volume.py --sheet <タブ名> --month 2026.10
+uv run --locked python fill_search_volume.py --sheet <タブ名> --month 2026.10
 ```
 
 `--session <一時セッションJSON>` を明示した場合も利用できる（権限600、作業後に削除）。認証が必要なのは未照会語がある場合だけ。引数なしは候補タブ全体。検索ワードと同じ順・行数で検索数を記録し、未収録語は「未取得」、取得元・対象月は既存ノートを保持して追記する。取得中に検索ワードが変わり未照会語が増えた行は次回へ回す。定期実行への反映にplistの変更は不要。`discover_products.py --no-keywords` は検索ワード・広告単価・検索数の補完を省略する。
@@ -225,9 +225,9 @@ OEM追加時は商品名・検索ワード・広告単価に加え、各検索�
 M列の検索ワードごとの **`searchFrequencyRank`** を BT列『検索順位』へ改行区切りで書く。**小さいほどよく検索されている**。
 
 ```bash
-.venv/bin/python fill_search_rank.py --dry-run     # 対象行だけ見る
-.venv/bin/python fill_search_rank.py               # 全自動調査タブへ書く
-.venv/bin/python fill_search_rank.py --refresh     # キャッシュを捨ててレポートを取り直す
+uv run --locked python fill_search_rank.py --dry-run     # 対象行だけ見る
+uv run --locked python fill_search_rank.py               # 全自動調査タブへ書く
+uv run --locked python fill_search_rank.py --refresh     # キャッシュを捨ててレポートを取り直す
 ```
 
 - **`dataStartTime` は日曜でないと FATAL になる**（`dataStartTime must be a Sunday when reportPeriod=WEEK`）
@@ -276,9 +276,9 @@ Sheets API は **読み書きとも 60req/分**。列の一括操作で何度も
 `discover_products.py` の最後に走るので、通常は個別に叩かなくてよい。
 
 ```bash
-.venv/bin/python move_seasonal.py --dry-run                      # 対象を見る（判定は保存しない）
-.venv/bin/python move_seasonal.py                                # 全自動調査タブから移す
-.venv/bin/python move_seasonal.py --not-seasonal B0XXXXXXXX ...  # 人が「季節商品ではない」と判断したものを記録
+uv run --locked python move_seasonal.py --dry-run                      # 対象を見る（判定は保存しない）
+uv run --locked python move_seasonal.py                                # 全自動調査タブから移す
+uv run --locked python move_seasonal.py --not-seasonal B0XXXXXXXX ...  # 人が「季節商品ではない」と判断したものを記録
 ```
 
 **判定は2段階。キーワードは候補を絞るだけで、移すかは Claude が決める。**
@@ -327,7 +327,7 @@ Claude に判定させたところ、この11件はすべて「季節商品で�
 | `p` | 判断保留 | 保留 |
 | `r`・`り`・`リ`・`ri` | 同じタブの同じ OEM グループ名の全商品行を移す。グループ名が空なら印を付けた行だけ | 優先 |
 
-優先への移動はリリースタブも対象とし、移動先で処理済みの印を消す。優先への移動だけを確認するには `.venv/bin/python drop_marked.py --mark r --dry-run` を使う。
+優先への移動はリリースタブも対象とし、移動先で処理済みの印を消す。優先への移動だけを確認するには `uv run --locked python drop_marked.py --mark r --dry-run` を使う。
 
 - **「印を付けた行を移して」「d削除」「d対応」「sは季節物へ」「pは保留へ」と言われたら `drop_marked.py` を実行する。** 手で行を写さない
 - 全角（`ｄ` `ｓ`）・大文字も同じ扱い。移動先の一覧は `MARK_DESTINATIONS`（`src/usecases/drop_marked.py`）。
@@ -364,8 +364,8 @@ Claude に判定させたところ、この11件はすべて「季節商品で�
 列幅・非表示列・固定行/列・行の高さ・表示形式を写す。
 
 ```bash
-.venv/bin/python align_appearance.py <タブ名>            # --dry-run で送るリクエストを確認
-.venv/bin/python align_appearance.py <タブ名> --reference 自動調査2000円以上
+uv run --locked python align_appearance.py <タブ名>            # --dry-run で送るリクエストを確認
+uv run --locked python align_appearance.py <タブ名> --reference 自動調査2000円以上
 ```
 
 **背景色とリンクは写さない。** 背景色は `cell_highlighter` が「自動で埋めたセル」の印に使っており、
