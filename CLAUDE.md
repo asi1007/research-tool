@@ -197,9 +197,9 @@ ASIN 列には素の ASIN と商品URLが混在するので、**URL だけの行
 印の移動・商品情報・数式・仕入先を**順に**実行する。`--sheet` で1タブに絞れる（省略時は各工程の既定＝自動調査タブすべて）。
 
 ```bash
-.venv/bin/python update_research.py --dry-run          # 工程のコマンドだけ出す
-.venv/bin/python update_research.py                    # 更新だけ
-.venv/bin/python update_research.py --discover         # 新商品の発見から
+uv run --locked python update_research.py --dry-run          # 工程のコマンドだけ出す
+uv run --locked python update_research.py                    # 更新だけ
+uv run --locked python update_research.py --discover         # 新商品の発見から
 ```
 
 | ラベル | 時刻 | 実行 |
