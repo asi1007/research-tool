@@ -1,8 +1,23 @@
 import argparse
+import sys
+import pytest
 
 import fetch_products
 from fetch_products import run_sheets
 from src.usecases.bulk_fetch_products import SheetResult
+
+
+def test_上書きせずに空欄だけ手動で再照会できる(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "argv", ["fetch_products.py", "--sheet", "優先", "--refresh-missing"])
+    args = fetch_products.parse_args()
+    assert args.refresh_missing and not args.overwrite
+
+
+def test_空欄の再照会と既存値の上書きは併用できない(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "argv", ["fetch_products.py", "--all", "--refresh-missing", "--overwrite"])
+    with pytest.raises(SystemExit) as error:
+        fetch_products.parse_args()
+    assert error.value.code == 2
 
 
 class FakeUsecase:

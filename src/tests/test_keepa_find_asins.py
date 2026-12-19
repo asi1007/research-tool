@@ -34,6 +34,19 @@ def _client(session: FakePostSession) -> KeepaClient:
 
 
 class TestFindAsins:
+    def test_補充待ちは要求件数で計算し成功後の負の残高では再送しない(self) -> None:
+        waits: list[float] = []
+        session = FakePostSession([
+            FakeResponse(429, {"tokensLeft": -5, "refillIn": 1000, "refillRate": 10}),
+            FakeResponse(200, {"asinList": ["B000000001"], "totalResults": 1, "tokensLeft": -2}),
+            FakeResponse(200, {"asinList": [], "totalResults": 0}),
+        ])
+        client = KeepaClient("dummy", session=session, sleep=waits.append)
+        result = client.find_asins(DiscoveryCriteria(per_page=1000), NOW)
+        assert [str(a) for a in result] == ["B000000001"]
+        assert len(session.calls) == 2
+        assert waits == [150.0]
+
     def test_1ページで収まるなら1回で終わる(self) -> None:
         session = FakePostSession(
             [FakeResponse(200, {"asinList": ["B000000001", "B000000002"], "totalResults": 2})]

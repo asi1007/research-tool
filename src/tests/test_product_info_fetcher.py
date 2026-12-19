@@ -95,6 +95,7 @@ class TestFetch:
 
         assert product.title == "SP商品名"
         assert product.asin == ASIN
+        assert product.lookup_incomplete
 
     def test_SP_APIカタログが失敗してもKeepaだけで返す(self) -> None:
         keepa = FakeKeepa({"title": "Keepa商品名", "csv": {18: [1, 749]}})
@@ -103,6 +104,27 @@ class TestFetch:
         product = ProductInfoFetcher(keepa, spapi).fetch(ASIN)
 
         assert product.title == "Keepa商品名"
+        assert product.lookup_incomplete
+
+    def test_カタログ未掲載は一時障害と分ける(self) -> None:
+        from src.infrastructure.spapi_client import CatalogItemNotFound
+
+        keepa = FakeKeepa({"title": "Keepa商品名"})
+        spapi = FakeSpApi(catalog_error=CatalogItemNotFound("404"))
+        assert not ProductInfoFetcher(keepa, spapi).fetch(ASIN).lookup_incomplete
+
+    def test_手数料の通信障害は次の補完対象に残す(self) -> None:
+        class Unavailable(FakeSpApi):
+            def fetch_fees_estimate(self, asin: Asin, price: float) -> dict:
+                raise TimeoutError()
+
+        keepa = FakeKeepa({"title": "商品", "csv": {18: [1, 749]}})
+        assert ProductInfoFetcher(keepa, Unavailable()).fetch(ASIN).lookup_incomplete
+
+    def test_手数料のエラー応答も次の補完対象に残す(self) -> None:
+        keepa = FakeKeepa({"title": "商品", "csv": {18: [1, 749]}})
+        error = {"payload": {"FeesEstimateResult": {"Status": "ServerError"}}}
+        assert ProductInfoFetcher(keepa, FakeSpApi(fees=error)).fetch(ASIN).lookup_incomplete
 
     def test_カート価格が取れなければ手数料APIを呼ばない(self) -> None:
         keepa = FakeKeepa({"title": "商品", "csv": {18: [1, -1], 1: [1, -1], 0: [1, -1]}})

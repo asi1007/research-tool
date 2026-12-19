@@ -4,13 +4,14 @@ import argparse
 import logging
 import subprocess
 import sys
+from dataclasses import replace
 from datetime import date, datetime, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
 
 from src.domain.value_objects.asin import Asin
-from src.domain.value_objects.discovery_criteria import DEFAULT_MAX_AGE_DAYS, DiscoveryCriteria
+from src.domain.value_objects.discovery_criteria import DEFAULT_MAX_AGE_DAYS, MIN_PER_PAGE, DiscoveryCriteria
 from src.domain.value_objects.discovery_band import (
     DEFAULT_DISCOVERY_SHEET,
     DiscoveryBand,
@@ -56,7 +57,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--max-pages",
         type=int,
-        help=f"Product Finder を引くページ数の上限（既定 {DEFAULT_MAX_PAGES}）。1ページ11トークン以上かかる",
+        help=f"探索件数の上限を{MIN_PER_PAGE}件単位で指定（既定 {DEFAULT_MAX_PAGES}）。既定の範囲内は一括取得",
     )
     age = parser.add_mutually_exclusive_group()
     age.add_argument(
@@ -198,6 +199,10 @@ def discover_band(
 ) -> int:
     criteria = band.criteria(max_age_days=args.max_age_days)
     max_pages = args.max_pages or DEFAULT_MAX_PAGES
+    # --max-pages 1 の少量調査を含め、従来の探索件数は変えずにまとめる。
+    if 1 <= max_pages <= DEFAULT_MAX_PAGES:
+        criteria = replace(criteria, per_page=MIN_PER_PAGE * max_pages)
+        max_pages = 1
     found = keepa.find_asins(criteria, datetime.now(timezone.utc), max_pages=max_pages)
     # 実測は既知ASINを除いてから行う。Keepa のトークンは1件1消費なので無駄打ちを避ける
     unknown = select_new_asins(found, known)

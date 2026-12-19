@@ -184,3 +184,27 @@ class TestMovePlan:
         )
 
         assert plan.row_count == 2
+
+
+def test_移動先にない入力済みの列を見出しごと追加する() -> None:
+    source = [
+        ["ASIN_SELL", "QUERY", "EMPTY", "COST"],
+        ["ASIN", "検索ワード", "空欄", "金額"],
+        ["B000000001", "検索語", "", "=LEN(B3)"],
+    ]
+    destination = [["ASIN_SELL"], ["ASIN"], ["B000000002"]]
+
+    plan = build_move_plan(source, destination, ["B000000001"], MoveDestination.TOP, 2)
+
+    assert plan.header_updates == {1: {1: "QUERY", 2: "COST"}, 2: {1: "検索ワード", 2: "金額"}}
+    assert plan.updates[3] == {0: "B000000001", 1: "検索語", 2: "=LEN(B3)"}
+
+
+def test_同じ列コードでも用途が異なる列は見出しを保つ() -> None:
+    source = [["ASIN_SELL", "NOTE"], ["ASIN", "検索ワード"], ["B000000001", "検索語"]]
+    destination = [["ASIN_SELL", "NOTE"], ["ASIN", "仕入メモ"]]
+
+    plan = build_move_plan(source, destination, ["B000000001"], MoveDestination.TOP, 2)
+
+    assert plan.header_updates == {1: {2: "NOTE__検索ワード"}, 2: {2: "検索ワード"}}
+    assert plan.updates[3] == {0: "B000000001", 2: "検索語"}

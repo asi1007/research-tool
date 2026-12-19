@@ -24,6 +24,17 @@ logger = logging.getLogger(__name__)
 ASIN_CODE = "ASIN_SELL"
 
 
+def formula_plan(values: list[list], sheet: str) -> tuple[list[int], dict[int, dict[int, object]]]:
+    asin_index = ColumnCodes(values).index_of(ASIN_CODE)
+    if asin_index is None:
+        logger.warning("ASIN列がありません", extra={"context": {"sheet": sheet}})
+        return [], {}
+    columns = formula_columns(values)
+    return columns, plan_formula_updates(
+        values, asin_column=asin_index, formula_columns=columns, header_rows=DEFAULT_HEADER_ROW
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="ROI・投資額・月間販売高・リターン・利益率・利益・関税・原価の数式を空欄行へ入れる")
     parser.add_argument("--sheet", action="append", help="対象タブ（省略時は自動調査タブすべて）")
@@ -41,17 +52,11 @@ def main() -> int:
     sheets = args.sheet or discovery_sheets(repository.sheet_titles())
     total = 0
 
-    for sheet in sheets:
-        values = repository.read_values(sheet)
-        asin_index = ColumnCodes(values).index_of(ASIN_CODE)
-        if asin_index is None:
-            logger.warning("ASIN列がありません", extra={"context": {"sheet": sheet}})
-            continue
-
-        columns = formula_columns(values)
-        updates = plan_formula_updates(
-            values, asin_column=asin_index, formula_columns=columns, header_rows=DEFAULT_HEADER_ROW
-        )
+    for sheet, values in repository.read_sheets(sheets).items():
+        columns, updates = formula_plan(values, sheet)
+        if updates and not args.dry_run:
+            values = repository.read_values(sheet)
+            columns, updates = formula_plan(values, sheet)
 
         count = sum(len(cells) for cells in updates.values())
         total += count

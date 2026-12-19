@@ -116,3 +116,24 @@ class TestFormulaColumns:
 
     def test_無い列は飛ばす(self) -> None:
         assert formula_columns([["ASIN_SELL", "PROFIT"]]) == [1]
+
+
+def test_数式補完は対象タブだけを一括取得し反映直前に再計算する() -> None:
+    from unittest.mock import Mock, patch
+    import fill_formulas
+
+    title = "自動調査500円以下"
+    repo = Mock()
+    headers = [["ASIN_SELL", "ROI"], [], []]
+    template = ["B000000001", "=A4*2"]
+    missing = ["B000000002"]
+    repo.sheet_titles.return_value = [title, "自動調査2000円以上", "候補外"]
+    repo.read_sheets.return_value = {title: headers + [template, missing], "自動調査2000円以上": headers}
+    repo.read_values.return_value = headers + [template, [], missing]
+    with patch.object(fill_formulas, "GoogleSheetRepository", return_value=repo), \
+         patch.object(fill_formulas, "require_env", return_value="test"), \
+         patch("sys.argv", ["fill_formulas.py"]):
+        assert fill_formulas.main() == 0
+    repo.read_sheets.assert_called_once_with([title, "自動調査2000円以上"])
+    repo.read_values.assert_called_once_with(title)
+    repo.apply_updates.assert_called_once_with(title, {6: {1: "=A6*2"}})

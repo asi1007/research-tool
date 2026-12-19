@@ -85,7 +85,9 @@ def steps(args: argparse.Namespace) -> list[list[str]]:
         supplier_command(args.sheet),
     ]
     if args.discover:
-        commands.insert(0, discover_command(args.sheet))
+        # 価格帯別にログインせず、全タブの検索数を一度に取り、季節商品の移動まで済ませる。
+        commands.insert(0, [*discover_command(args.sheet), "--no-keywords", "--no-seasonal"])
+        commands.insert(-1, [sys.executable, str(PROJECT_ROOT / "move_seasonal.py"), *_sheet_option(args.sheet)])
     return commands
 
 
@@ -126,14 +128,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--dry-run", action="store_true", help="実行せず工程のコマンドだけ出す")
     parser.add_argument("--debug", action="store_true", help="DEBUGログを出力する")
-    return parser.parse_args(argv)
+    parser.add_argument("--group-command", nargs=argparse.REMAINDER, help="類似品の判定から検証まで更新を予約する")
+    args = parser.parse_args(argv)
+    if args.group_command is not None and (not args.group_command or args.discover or args.sheet):
+        parser.error("--group-command は実行コマンドを指定し、更新オプションとは分けてください")
+    return args
 
 
 def acquire_lock(path: Path) -> IO[str] | None:
-    handle = path.open("w")
+    handle = path.open("a")
     try:
         fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
+    except BlockingIOError:
         handle.close()
         return None
     return handle
@@ -143,8 +149,24 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     configure_logging(logging.DEBUG if args.debug else logging.INFO)
     if args.dry_run:
-        return run(args)
+        return 0 if args.group_command else run(args)
 
+    # 定期整理は判定中も予約する。適用CLIが行移動時に取る更新ロックとは分ける。
+    with LOCK_PATH.with_suffix(".schedule.lock").open("a") as reservation:
+        mode = fcntl.LOCK_EX if args.group_command else fcntl.LOCK_SH
+        if not (args.discover or args.group_command):
+            mode |= fcntl.LOCK_NB
+        try:
+            fcntl.flock(reservation, mode)
+        except BlockingIOError:
+            logger.info("類似品整理の実行中のため毎時更新を見送ります")
+            return 0
+        if args.group_command:
+            return subprocess.run(args.group_command, cwd=PROJECT_ROOT, check=False).returncode
+        return run_update(args)
+
+
+def run_update(args: argparse.Namespace) -> int:
     handle = acquire_lock(LOCK_PATH)
     if handle is None:
         logger.warning(

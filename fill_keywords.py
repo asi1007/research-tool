@@ -96,8 +96,8 @@ def run(
     sheets = [args.sheet] if args.sheet else discovery_sheets(repository.sheet_titles())
     total_written = 0
 
-    for sheet in sheets:
-        total_written += fill_sheet(args, sheet, repository, client)
+    for sheet, values in repository.read_sheets(sheets).items():
+        total_written += fill_sheet(args, sheet, repository, client, values)
 
     logger.info("完了しました", extra={"context": {"cells": total_written}})
     return 0
@@ -108,8 +108,8 @@ def fill_sheet(
     sheet: str,
     repository: GoogleSheetRepository,
     client: AmazonAdsClient,
+    values: list[list],
 ) -> int:
-    values = repository.read_values(sheet)
     asins = pending_asins(values)
     if args.limit is not None:
         asins = asins[: args.limit]
@@ -127,6 +127,8 @@ def fill_sheet(
             print(f"{sheet}\t{asin}\t" + " / ".join(f"{s.keyword}:{s.bid_yen}" for s in suggestions))
         return 0
 
+    if not collected:
+        return 0
     # 全件そろえてから、書き込む直前に1回だけ読み直す。
     # 1行ごとに読み直すと Sheets の呼び出しが増えて 502 に当たる（実際に54件で落ちた）
     latest = repository.read_values(sheet)

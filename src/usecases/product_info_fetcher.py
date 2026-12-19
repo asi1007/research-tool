@@ -6,7 +6,7 @@ from src.domain.entities.product_info import ProductInfo
 from src.domain.repositories.product_data_source import KeepaDataSource, SpApiDataSource
 from src.domain.value_objects.asin import Asin
 from src.infrastructure.keepa_client import KeepaClient
-from src.infrastructure.spapi_client import SpApiClient
+from src.infrastructure.spapi_client import CatalogItemNotFound, SpApiClient
 
 logger = logging.getLogger(__name__)
 
@@ -26,13 +26,15 @@ class ProductInfoFetcher:
         try:
             return KeepaClient.extract(asin, self.keepa.fetch_product(asin))
         except Exception as error:
-            logger.warning("Keepa取得失敗", extra={"context": {"asin": str(asin), "error": str(error)}})
-            return ProductInfo(asin=asin)
+            logger.warning("Keepa取得失敗", extra={"context": {"asin": str(asin), "error": type(error).__name__}})
+            return ProductInfo(asin=asin, lookup_incomplete=True)
 
     def _complement_from_spapi(self, asin: Asin, product: ProductInfo) -> None:
         try:
             catalog = SpApiClient.extract_catalog(self.spapi.fetch_catalog_item(asin))
         except Exception as error:
+            if not isinstance(error, CatalogItemNotFound):
+                product.lookup_incomplete = True
             logger.warning(
                 "SP-APIカタログ取得失敗", extra={"context": {"asin": str(asin), "error": str(error)}}
             )
@@ -52,10 +54,13 @@ class ProductInfoFetcher:
             return
 
         try:
-            fees = SpApiClient.extract_fees(
-                self.spapi.fetch_fees_estimate(asin, product.buy_box_price)
-            )
+            response = self.spapi.fetch_fees_estimate(asin, product.buy_box_price)
+            if not SpApiClient.fees_succeeded(response):
+                product.lookup_incomplete = True
+                return
+            fees = SpApiClient.extract_fees(response)
         except Exception as error:
+            product.lookup_incomplete = True
             logger.warning(
                 "SP-API手数料取得失敗", extra={"context": {"asin": str(asin), "error": str(error)}}
             )

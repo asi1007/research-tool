@@ -179,8 +179,8 @@ uv run --locked python rival_research.py prune             # 消す
 | 検索結果 | `div[data-asin][data-component-type="s-search-result"]` | スポンサー枠を除いた通し番号 |
 | ランキング | `[id^="gridItemRoot"]` | `.zg-bdg-text` の `#N` |
 
-- **関連商品はスポンサー枠と ID が別。** 広告枠は `#desktop-dp-sims_SponsoredProductsSimsDpDesktop` で、
-  見出しは同じ「この商品に関連する商品」。`#sims-simsContainer_feature_div_0` だけを見れば広告は混ざらない
+- **関連枠は見出しとスポンサー表示で確認する。** `#sims-simsContainer_feature_div_0` の中にも「星4つ以上」などのスポンサー枠が入る（2026-12-16確認）。`collect` の「関連」には「この商品に関連する商品」の通常枠だけを残す。広告しか表示されなければ通常枠は未取得とし、同等品の件数は [market-research](../market-research/SKILL.md#関連商品欄の同等品を2ページ目まで数える) に従って別に数える。
+- `collect` で検索ワードが空と出たら、同名の見出しが複数あるタブでは列コード `NOTE_BUY_OTHER3` の先頭語を確認し、`--keyword` で指定する。
 - **検索結果はスポンサー枠を除いてから数える。** 除かないと順位が実際より下にずれる
 - **ランキングの URL は商品ページの `pd_zg_hrsr` リンクから取る。** カテゴリIDを推測してはいけない
 - ランキングは1ページ30件。`--depth` は既定12

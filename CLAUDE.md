@@ -165,7 +165,7 @@ JSON で返し、`find_supplier_auto.py` が候補選びを `claude --print` に
   検索数ではなく順位。**`dataStartTime` が日曜でないと FATAL**。43万語超・数十MBあるので週単位でキャッシュする
 - **`releaseDate` は 0 の商品が大半で使えない。** 発売日の判定は `listedSince`（Amazon 出品日）
 - **Amazon 本体の除外は `availabilityAmazon: [-1]`。** `current_AMAZON` の範囲指定は 0件になる
-- **`perPage` は 50 未満だと 400 エラー。** 1回 11トークン
+- 検索件数とトークン消費は[Keepaの利用枠と再照会](.agents/skills/market-research/SKILL.md#keepaの利用枠と再照会)を参照する。
 
 ### 書き込み先の行と列は、書く直前に自分で決める
 **`fetch_products` も同じ事故を起こした（2026-09-05）。** 取得に時間がかかる間に

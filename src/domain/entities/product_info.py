@@ -22,6 +22,7 @@ class ProductInfo:
     category: str = ""
     brand: str = ""
     manufacturer: str = ""
+    lookup_incomplete: bool = False
 
     @property
     def is_fetched(self) -> bool:

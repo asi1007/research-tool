@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 
 from src.domain.value_objects.asin import Asin
-from src.infrastructure.sheet_repository import column_letter
+from src.infrastructure.sheet_repository import DEFAULT_HEADER_ROW, column_letter
 
 
 class MoveDestination(Enum):
@@ -20,6 +20,7 @@ class MovePlan:
     source_rows: list[int]
     missing_asins: list[str]
     dropped_codes: list[str]
+    header_updates: dict[int, dict[int, object]] = field(default_factory=dict)
 
     @property
     def row_count(self) -> int:
@@ -109,6 +110,37 @@ def build_move_plan(
         rows.append(number)
         rows.extend(_rival_rows(source_values, number, asin_column, rank_column, rows))
 
+    header_updates: dict[int, dict[int, object]] = {}
+    label_index = min(DEFAULT_HEADER_ROW, header_rows) - 1
+    source_labels = source_values[label_index]
+    dest_labels = dest_values[label_index]
+    dest_width = max(map(len, dest_values))
+    dest_codes.extend([""] * (dest_width - len(dest_codes)))
+    occupied_columns = {
+        index
+        for number in rows
+        for index, value in enumerate(source_values[number - 1])
+        if str(value).strip()
+    }
+    for index in sorted(occupied_columns):
+        if index >= len(source_codes) or not source_codes[index]:
+            raise ValueError(f"列コードがない {column_letter(index)} 列に値があるため移動できません")
+        code = source_codes[index]
+        dest_index = _index_of(dest_codes, code)
+        label = str(source_labels[index]).strip() if index < len(source_labels) else ""
+        dest_label = str(dest_labels[dest_index]).strip() if dest_index is not None and dest_index < len(dest_labels) else ""
+        if dest_index is not None and label and label != dest_label:
+            code = f"{code}__{label}"
+            source_codes[index] = code
+        if code in dest_codes:
+            continue
+        new_index = len(dest_codes)
+        dest_codes.append(code)
+        header_updates.setdefault(1, {})[new_index] = code
+        for header_number, header in enumerate(source_values[1:label_index + 1], start=2):
+            if index < len(header) and str(header[index]).strip():
+                header_updates.setdefault(header_number, {})[new_index] = header[index]
+
     insert_at = header_rows + 1 if destination is MoveDestination.TOP else _next_row(dest_values, header_rows)
     updates = {
         insert_at + offset: map_row_to_destination(
@@ -122,7 +154,8 @@ def build_move_plan(
         updates=updates,
         source_rows=rows,
         missing_asins=[a for a in asins if a.upper() not in located],
-        dropped_codes=missing_codes(source_codes, dest_codes),
+        dropped_codes=[],
+        header_updates=header_updates,
     )
 
 

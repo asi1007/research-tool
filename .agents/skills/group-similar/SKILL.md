@@ -8,7 +8,7 @@ description: OEMリサーチシートでスクイーズなどの類似商品を�
 作業ディレクトリは `marketar/research-tool`。
 同じ用途の商品を比較できるように既存の商品行を集約する。商品は削除せず、重複ASINも勝手に消さない。
 
-定期実行は `com.wada.group-similar`。時刻と起動内容の正本は `ops/launchd/com.wada.group-similar.plist`（automationルートからの相対パス）。定期実行では不明な判定をユーザーへ質問せず、その商品を保留して報告する。
+定期実行は `com.wada.group-similar`。時刻と起動内容の正本は `ops/launchd/com.wada.group-similar.plist`（automationルートからの相対パス）。定期実行は判定から検証まで毎時更新と重ならないように予約される。反映時は従来どおりCLIの更新ロックとinventoryの一致を確認する。定期実行では不明な判定をユーザーへ質問せず、その商品を保留して報告する。
 日次は OEM シートの「OEMグループ名」列（列コード `OEM_GROUP_NAME`）を分類の正本にする。inventory の `group_name` と業務区分 `scope` を組み合わせ、同名の商品をまとめる。過去の判定JSONは復旧・照合用に使う。並びが既に整っているグループは再移動しない。
 前回の `.execution.json` が途中で止まっていれば、新規整理より先に最新inventoryと照合して反映範囲を確定する。古いリクエスト列は再送せず、残っている並び替えだけを新しいidで計画する。読み直しも失敗する場合は追加移動を止め、未検証として記録する。
 

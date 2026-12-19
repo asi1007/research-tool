@@ -133,30 +133,32 @@ def run_collect(args: argparse.Namespace) -> int:
         print(f"ASIN として読めません: {args.asin}", file=sys.stderr)
         return 1
 
-    repository = load_repository()
-    target = find_target(repository, asin)
-    if target is None:
-        print(f"{asin.value} の行が見つかりません", file=sys.stderr)
+    alternative = Asin.parse(args.ranking_asin)
+    if args.ranking_asin and not alternative:
+        print("売れ筋の参照元ASINを読み取れません", file=sys.stderr)
         return 1
-    if not target.keyword:
-        print(
-            "J列『検索ワード』が空です。fill_keywords.py を先に流してください",
-            file=sys.stderr,
-        )
-        return 1
+    target = None if args.keyword else find_target(load_repository(), asin)
+    keyword = args.keyword or (target.keyword if target else "")
+    if not keyword:
+        print("検索ワードが空です。関連商品・売れ筋を調査し、検索は --keyword で補ってください", file=sys.stderr)
 
     scraper = RivalScraper(headless=not args.headed)
-    collected = asyncio.run(scraper.collect(asin.value, target.keyword, limit=args.depth))
+    collected = asyncio.run(scraper.collect(
+        asin.value, keyword, limit=args.depth, ranking_asin=alternative.value if alternative else None
+    ))
 
-    payload = {"asin": asin.value, "title": target.title, "keyword": target.keyword, **collected}
+    payload = {"asin": asin.value, "title": target.title if target else "", "keyword": keyword, **collected}
+    if not collected[RANKING]:
+        print("売れ筋ランキング未取得。圏外扱いにせず同一カテゴリの --ranking-asin か実画面で確認してください", file=sys.stderr)
     if args.out:
         Path(args.out).write_text(json.dumps(payload, ensure_ascii=False, indent=1))
         print(f"{args.out} へ書き出しました")
+        print("売れ筋ランキング", collected.get("ranking_url") or "未取得")
         for source in SOURCES:
             print(f"\n[{source}] {len(payload[source])}件")
             for item in payload[source]:
                 own = "  ← 自社" if item["asin"] == asin.value else ""
-                print(f"  {item['rank']:>3}  {item['asin']}  {item['title'][:44]}{own}")
+                print(f"  {item['rank']:>3}  https://www.amazon.co.jp/dp/{item['asin']}  {item['title']}{own}")
         return 0
 
     print(json.dumps(payload, ensure_ascii=False, indent=1))
@@ -282,6 +284,8 @@ def main() -> int:
 
     collect = sub.add_parser("collect", help="3経路をブラウザで読んで候補を出す")
     collect.add_argument("asin")
+    collect.add_argument("--keyword", help="検索ワードを指定する。OEM未掲載の商品でも調査可能")
+    collect.add_argument("--ranking-asin", help="自社の売れ筋が取れない場合に参照する同一カテゴリの競合ASIN")
     collect.add_argument("--out", help="書き出す JSON のパス")
     collect.add_argument("--depth", type=int, default=12, help="経路ごとに読む件数（既定 12）")
     collect.add_argument("--headed", action="store_true", help="ブラウザを表示して実行する")

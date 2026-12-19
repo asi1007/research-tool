@@ -67,15 +67,28 @@ class TestTokenWait:
         assert clock.slept == [50.0]
         assert product["title"] == "商品"
 
-    def test_ステータス200でもトークンが負なら待って再試行する(self) -> None:
+    def test_成功した商品は残高が負でも最初の応答を採用する(self) -> None:
+        session = FakeSession([FakeResponse(200, {**OK_PAYLOAD, "tokensLeft": -1})])
+        clock = FakeClock()
+        client = _client(session, clock)
+        assert client.fetch_product(ASIN)["title"] == "商品"
+        assert (session.request_count, clock.slept, client.tokens_left) == (1, [], -1)
+
+    def test_空の成功応答は残高が負でも商品なしとして扱う(self) -> None:
         depleted = FakeResponse(200, {"tokensLeft": -1, "refillIn": 12000, "products": []})
         session = FakeSession([depleted, FakeResponse(200, OK_PAYLOAD)])
         clock = FakeClock()
+        with pytest.raises(KeepaApiError):
+            _client(session, clock).fetch_product(ASIN)
+        assert session.request_count == 1
+        assert not clock.slept
 
-        _client(session, clock).fetch_product(ASIN)
-
-        # 不足1 + 今回の1トークン = 2トークン。5/分なので24秒（refillIn の12秒では足りない）
-        assert clock.slept == [24.0]
+    def test_残高が負でも認証エラーでは待たない(self) -> None:
+        session = FakeSession([FakeResponse(401, {"tokensLeft": -1})])
+        clock = FakeClock()
+        with pytest.raises(KeepaApiError, match="401"):
+            _client(session, clock).fetch_product(ASIN)
+        assert not clock.slept
 
     def test_不足が大きいほど長く待つ(self) -> None:
         depleted = FakeResponse(429, {"tokensLeft": -67, "refillIn": 1000})

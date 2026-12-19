@@ -56,6 +56,10 @@ class TestNeedsFetch:
 
 
 class TestPlan:
+    def test_取得障害時の初期値ゼロで空欄を埋めない(self) -> None:
+        product = ProductInfo(asin=PRODUCT.asin, title="補完した名前", lookup_incomplete=True)
+        assert _planner().plan([], product, international_shipping=0) == {6: "補完した名前"}
+
     def test_空欄だけを埋める(self) -> None:
         row = [""] * len(HEADERS)
         row[6] = "手入力した商品名"

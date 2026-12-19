@@ -227,3 +227,14 @@ def test_reject_insertion_above_product_start() -> None:
     repository.product_start_row = lambda name: 5
     with pytest.raises(ValueError, match="フィルタ"):
         repository.insert_rows_at("優先", 4, 1)
+
+
+def test_指定したタブだけを順番どおりに一括取得する() -> None:
+    from src.infrastructure.sheet_repository import FORMULA_RENDER_OPTION, GoogleSheetRepository
+
+    book = FakeBatchGetSpreadsheet(["余分"], [{"values": [["=IMAGE(1)"]]}, {}])
+    repo = GoogleSheetRepository.__new__(GoogleSheetRepository)
+    repo.spreadsheet = book
+    assert repo.read_sheets([]) == {}
+    assert repo.read_sheets(["先'頭", "空"]) == {"先'頭": [["=IMAGE(1)"]], "空": []}
+    assert book.calls == [(["'先''頭'", "'空'"], {"valueRenderOption": FORMULA_RENDER_OPTION})]

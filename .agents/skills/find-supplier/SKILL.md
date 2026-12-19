@@ -583,15 +583,17 @@ url = "https://s.1688.com/selloffer/offer_search.htm?keywords=" + urllib.parse.q
 画像検索の結果ページは React の内部状態から `offerId` を取る（`scripts/extract_candidates.js`）。
 **キーワード検索の結果ページは DOM 構造が違い、そのスクリプトでは0件になる。**
 
-キーワード検索では**リンクから取れる**。カードは `a.search-offer-item` / `.search-offer-wrapper` で、
-`href` に `offerId=` か `offer/<数字>` が入っている。
+名称検索では、下の例の新旧両方のカードを確認する。新しい表示では従来のセレクタだけだと
+商品が見えていても0件になる。広告のリンク先が `dj.1688.com` のときは、`data-renderkey` の
+最後のアンダースコアに続く商品IDを使う。途中の数字は店舗IDなので、詳細画面で商品名も照合する。
 
 ```js
 (() => {
   const items = [], seen = new Set();
-  for (const card of document.querySelectorAll('a.search-offer-item, .search-offer-wrapper')) {
+  for (const card of document.querySelectorAll('a[class*="offerCard"], a.search-offer-item, .search-offer-wrapper')) {
     if (items.length >= 12) break;
-    const m = (card.getAttribute('href') || '').match(/(?:offerId=|offer\/)(\d{9,})/);
+    const m = (card.getAttribute('href') || '').match(/(?:offerId=|offer\/)(\d{9,})/)
+      || (card.getAttribute('data-renderkey') || '').match(/_(\d{9,})$/);
     if (!m || seen.has(m[1])) continue;
     seen.add(m[1]);
     const text = (card.innerText || '').replace(/\s+/g, ' ').trim();

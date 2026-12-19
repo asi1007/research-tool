@@ -81,8 +81,7 @@ def collect_targets(
 ) -> dict[str, list]:
     sheets = [args.sheet] if args.sheet else discovery_sheets(repository.sheet_titles())
     collected: dict[str, list] = {}
-    for sheet in sheets:
-        values = repository.read_values(sheet)
+    for sheet, values in repository.read_sheets(sheets).items():
         collected[sheet] = select_targets(
             SheetTable(values), ColumnCodes(values), limit=args.limit * 4, skips=skips
         )

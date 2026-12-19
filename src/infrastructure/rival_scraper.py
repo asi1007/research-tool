@@ -3,9 +3,13 @@ from __future__ import annotations
 import asyncio
 import logging
 from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.parse import quote
 
 from src.domain.entities.rival_candidate import RANKING, RELATED, SEARCH
+
+if TYPE_CHECKING:
+    from playwright.async_api import Page
 
 logger = logging.getLogger(__name__)
 
@@ -121,7 +125,9 @@ class RivalScraper:
         self._headless = headless
         self._settle_ms = settle_ms
 
-    async def collect(self, asin: str, keyword: str, limit: int = DEFAULT_LIMIT) -> dict:
+    async def collect(
+        self, asin: str, keyword: str, limit: int = DEFAULT_LIMIT, *, ranking_asin: str | None = None
+    ) -> dict:
         from playwright.async_api import async_playwright
 
         result: dict = {RELATED: [], SEARCH: [], RANKING: []}
@@ -139,9 +145,7 @@ class RivalScraper:
             try:
                 await self._goto(page, product_url(asin))
                 result[RELATED] = (await page.evaluate(RELATED_SCRIPT, RELATED_ROOT))[:limit]
-                link = page.locator(RANKING_LINK).first
-                if await link.count():
-                    ranking_url = absolute_ranking_url(await link.get_attribute("href"))
+                ranking_url = await self._ranking_url(page)
 
                 if keyword:
                     await asyncio.sleep(2)
@@ -155,10 +159,11 @@ class RivalScraper:
                         limit=limit,
                     )
 
-                if ranking_url:
+                if ranking_url or ranking_asin:
                     await asyncio.sleep(2)
-                    await self._goto(page, ranking_url)
-                    result[RANKING] = (await page.evaluate(RANKING_SCRIPT, RANKING_CARD))[:limit]
+                    ranking_url, result[RANKING] = await self._read_ranking(
+                        page, ranking_url, ranking_asin if ranking_asin != asin else None, limit
+                    )
             finally:
                 await context.close()
 
@@ -175,6 +180,28 @@ class RivalScraper:
         )
         result["ranking_url"] = ranking_url
         return result
+
+    async def _ranking_url(self, page: Page) -> str | None:
+        link = page.locator(RANKING_LINK).first
+        if not await link.count():
+            return None
+        return absolute_ranking_url(await link.get_attribute("href"))
+
+    async def _read_ranking(
+        self, page: Page, url: str | None, alternative_asin: str | None, limit: int
+    ) -> tuple[str | None, list[dict]]:
+        if url:
+            await self._goto(page, url)
+            items = await page.evaluate(RANKING_SCRIPT, RANKING_CARD)
+            if items:
+                return url, items[:limit]
+        if alternative_asin:
+            await self._goto(page, product_url(alternative_asin))
+            alternative = await self._ranking_url(page)
+            if alternative and alternative != url:
+                await self._goto(page, alternative)
+                return alternative, (await page.evaluate(RANKING_SCRIPT, RANKING_CARD))[:limit]
+        return url, []
 
     async def _goto(self, page, url: str) -> None:
         await page.goto(url, wait_until="domcontentloaded", timeout=60000)

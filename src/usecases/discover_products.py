@@ -19,6 +19,11 @@ NOTE_CODE = "NOTE_BUY_OTHER2"
 NOTE_PREFIX = "自動調査"
 HEADER_ROWS = 3
 _BRAND_SEPARATORS = re.compile(r"[()\[\]（）【】/／]")
+_LIGHTNING = re.compile(r"(?<![a-z])lightning(?![a-z])|ライトニング|lightningcables?\b")
+_CABLE = re.compile(
+    r"(?:ケーブル|cables?(?![a-z]))"
+    r"(?!\s*(?:用|保護|カバー|クリップ|ホルダー|プロテクター|収納|ケース|protector|cover|holder|clip))"
+)
 
 
 def known_asins(sheet_values: dict[str, list[list]]) -> set[str]:
@@ -65,11 +70,17 @@ def select_by_revenue(
         if criteria.meets_revenue(product.buy_box_price, product.monthly_sold)
         and not _is_excluded_category(product, criteria)
         and not _is_excluded_brand(product)
+        and not _is_lightning_cable(product.title)
     ]
 
 
 def _normalize(text: str) -> str:
     return unicodedata.normalize("NFKC", text).strip().lower()
+
+
+def _is_lightning_cable(title: str) -> bool:
+    normalized = _normalize(title)
+    return bool(_LIGHTNING.search(normalized) and _CABLE.search(normalized))
 
 
 def _brand_names(brand_field: str) -> set[str]:

@@ -82,9 +82,11 @@ class TestThrottling:
         assert session.calls == 2
 
     def test_404は再試行せず例外を投げる(self) -> None:
+        from src.infrastructure.spapi_client import CatalogItemNotFound
+
         session, clock = FakeSession([FakeResponse(404)]), FakeClock()
 
-        with pytest.raises(SpApiError):
+        with pytest.raises(CatalogItemNotFound):
             _client(session, clock).fetch_catalog_item(ASIN)
 
         assert session.calls == 1

@@ -27,6 +27,19 @@ def _payload(asins: list[str]) -> dict:
 
 
 class TestFetchProducts:
+    def test_残高が負になった一括取得をやり直さず次の組だけ429で待つ(self) -> None:
+        asins = [Asin(f"B{index:09d}") for index in range(101)]
+        session = RecordingSession([
+            FakeResponse(200, {**_payload([str(a) for a in asins[:100]]), "tokensLeft": -3}),
+            FakeResponse(429, {"tokensLeft": -3, "refillIn": 1000}),
+            FakeResponse(200, _payload([str(asins[-1])])),
+        ])
+        waits: list[float] = []
+        products = KeepaClient("key", session=session, sleep=waits.append).fetch_products(asins)
+        assert [p.asin for p in products] == asins
+        assert [len(p["asin"].split(",")) for p in session.params] == [100, 1, 1]
+        assert waits == [48.0]
+
     def test_複数ASINを1リクエストでまとめて取る(self) -> None:
         session = RecordingSession([FakeResponse(200, _payload(["B000000001", "B000000002"]))])
         client = KeepaClient("key", session=session)

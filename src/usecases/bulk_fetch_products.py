@@ -3,6 +3,8 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 
+from src.domain.entities.product_info import ProductInfo
+from src.domain.repositories.missing_product_fields import MissingProductFields
 from src.domain.value_objects.asin import Asin
 from src.infrastructure.column_mapper import ColumnMapper
 from src.infrastructure.sheet_repository import (
@@ -28,6 +30,7 @@ class SheetResult:
     fetched: int = 0
     updated_cells: int = 0
     failed: list[str] = field(default_factory=list)
+    deferred: int = 0
 
 
 class BulkFetchProductsUseCase:
@@ -40,6 +43,8 @@ class BulkFetchProductsUseCase:
         dry_run: bool = False,
         interval_seconds: float = 1.0,
         checkpoint_size: int = 25,
+        missing_fields: MissingProductFields | None = None,
+        refresh_missing: bool = False,
     ) -> None:
         self.repository = repository
         self.fetcher = fetcher
@@ -48,6 +53,9 @@ class BulkFetchProductsUseCase:
         self.dry_run = dry_run
         self.pacer = RequestPacer(interval_seconds)
         self.checkpoint_size = checkpoint_size
+        self.missing_fields = missing_fields
+        self.refresh_missing = refresh_missing
+        self._products: dict[Asin, ProductInfo] = {}
 
     def count_targets(self, sheet_name: str) -> SheetResult:
         table = self.repository.read_table(sheet_name)
@@ -85,9 +93,8 @@ class BulkFetchProductsUseCase:
         if not planned:
             return
 
-        cells = sum(len(columns) for _, columns in planned)
         if self.dry_run:
-            result.updated_cells += cells
+            result.updated_cells += sum(len(columns) for _, columns in planned)
             return
 
         # 取得に時間がかかる間に行が挿入・削除されると読み取り時の行番号は別の商品を指す。
@@ -112,7 +119,8 @@ class BulkFetchProductsUseCase:
             )
             result.failed.extend(ambiguous)
 
-        result.updated_cells += self.repository.apply_updates(sheet_name, updates)
+        cells = self.repository.apply_updates(sheet_name, updates)
+        result.updated_cells += cells
         logger.info(
             "シートへ書き込み",
             extra={
@@ -140,8 +148,17 @@ class BulkFetchProductsUseCase:
                 result.invalid_asin += 1
                 continue
 
-            if not planner.needs_fetch(row):
+            blanks = planner.blank_fields(row)
+            if not self.overwrite and not blanks:
                 result.already_filled += 1
+                continue
+            if (
+                not self.overwrite
+                and not self.refresh_missing
+                and self.missing_fields is not None
+                and blanks <= self.missing_fields.unavailable_today(asin)
+            ):
+                result.deferred += 1
                 continue
 
             targets.append((table.row_number(index), row, asin))
@@ -149,6 +166,15 @@ class BulkFetchProductsUseCase:
                 break
 
         return targets
+
+    def _product(self, asin: Asin) -> ProductInfo:
+        if asin not in self._products:
+            self.pacer.wait()
+            product = self.fetcher.fetch(asin)
+            if product.lookup_incomplete or not product.is_fetched:
+                return product
+            self._products[asin] = product
+        return self._products[asin]
 
     def _fetch_and_plan(
         self,
@@ -160,9 +186,8 @@ class BulkFetchProductsUseCase:
         updates: list[tuple[str, dict[int, object]]] = []
 
         for position, (row_number, row, asin) in enumerate(targets):
-            self.pacer.wait()
             logger.info(
-                "商品情報を取得",
+                "取得済みの商品情報を再利用" if asin in self._products else "商品情報を取得",
                 extra={
                     "context": {
                         "sheet": sheet_name,
@@ -173,7 +198,7 @@ class BulkFetchProductsUseCase:
                 },
             )
             try:
-                product = self.fetcher.fetch(asin)
+                product = self._product(asin)
             except Exception as error:
                 logger.error(
                     "商品情報の取得に失敗",
@@ -185,6 +210,13 @@ class BulkFetchProductsUseCase:
 
             result.fetched += 1
             shipping = self.shipping_calculator.calculate(product.size, product.weight_grams)
+            if (
+                self.missing_fields is not None and not self.dry_run
+                and product.is_fetched and not product.lookup_incomplete
+            ):
+                # 同一商品の別行で確認済みの空欄も保持し、今回取得できた項目は解除する。
+                checked = planner.blank_fields(row) | self.missing_fields.unavailable_today(asin)
+                self.missing_fields.record(asin, checked & planner.unavailable_fields(product, shipping))
             if planned := planner.plan(row, product, shipping):
                 updates.append((asin.value, planned))
                 logger.debug(

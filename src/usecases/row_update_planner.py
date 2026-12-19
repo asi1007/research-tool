@@ -18,9 +18,14 @@ class RowUpdatePlanner:
         self.overwrite = overwrite
 
     def needs_fetch(self, row: list) -> bool:
-        if self.overwrite:
-            return True
-        return any(self._is_blank(row, field) for field in self.mapper.writable_fields())
+        return self.overwrite or bool(self.blank_fields(row))
+
+    def blank_fields(self, row: list) -> frozenset[str]:
+        return frozenset(field for field in self.mapper.writable_fields() if self._is_blank(row, field))
+
+    def unavailable_fields(self, product: ProductInfo, international_shipping: int) -> frozenset[str]:
+        values = self._product_values(product, international_shipping)
+        return frozenset(field for field, value in values.items() if not self._is_writable(field, value))
 
     def plan(self, row: list, product: ProductInfo, international_shipping: int) -> dict[int, object]:
         if not product.is_fetched:
@@ -32,6 +37,8 @@ class RowUpdatePlanner:
         for field, value in values.items():
             column = self.mapper.column_index(field)
             if column is None or not self._is_writable(field, value):
+                continue
+            if product.lookup_incomplete and value == 0:
                 continue
             if not self.overwrite and not self._is_blank(row, field):
                 continue

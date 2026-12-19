@@ -78,8 +78,8 @@ def main() -> int:
 
     if plan.missing_asins:
         logger.warning("見つからない ASIN があります", extra={"context": {"asins": plan.missing_asins}})
-    if plan.dropped_codes:
-        logger.warning("移動先に無い列は落とします", extra={"context": {"codes": plan.dropped_codes}})
+    if plan.header_updates:
+        print(f"  → 移動先に追加する列: {list(plan.header_updates[1].values())}")
     if not plan.updates:
         logger.error("移す行がありません")
         return 1
@@ -92,7 +92,20 @@ def main() -> int:
         repository.insert_rows_at(args.to, plan.insert_at, plan.row_count)
     else:
         repository.ensure_rows(args.to, max(plan.updates))
-    repository.apply_updates(args.to, plan.updates)
+    updates = plan.header_updates | plan.updates
+    repository.ensure_columns(args.to, max(max(columns) for columns in updates.values()) + 1)
+    repository.apply_updates(args.to, updates)
+    if plan.header_updates:
+        written = repository.read_values(args.to)
+        added_columns = plan.header_updates[1]
+        if any(
+            row > len(written) or column >= len(written[row - 1])
+            or str(written[row - 1][column]) != str(value)
+            for row, columns in updates.items()
+            for column, value in columns.items()
+            if column in added_columns
+        ):
+            raise RuntimeError("追加列を照合できなかったため移動元の行を保持しました")
     repository.delete_rows(source, sorted(plan.source_rows))
 
     logger.info(

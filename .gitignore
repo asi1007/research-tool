@@ -12,3 +12,9 @@ data/
 
 # update_research.py の二重起動防止
 .update_research.lock
+.update_research.schedule.lock
+
+# 社内の商品別調査レポート
+/docs/keyword-rank-*.md
+/docs/rival-compare-*.html
+/docs/rival-compare-*.json

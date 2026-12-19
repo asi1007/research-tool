@@ -12,6 +12,7 @@ from src.domain.value_objects.discovery_band import discovery_sheets
 from src.infrastructure.env import require_env
 from src.infrastructure.exchange_rate_client import fetch_cny_to_jpy_rate
 from src.infrastructure.keepa_client import KeepaClient
+from src.infrastructure.missing_product_fields import SqliteMissingProductFields
 from src.infrastructure.logging_config import configure_logging
 from src.infrastructure.sheet_repository import GoogleSheetRepository
 from src.infrastructure.shipping_calculator import (
@@ -44,7 +45,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--sheet", action="append", dest="sheets", help="対象シート名（複数指定可）")
     parser.add_argument("--all", action="store_true", help="自動調査タブと既定タブのうち実在するものを対象にする")
     parser.add_argument("--dry-run", action="store_true", help="書き込まず件数だけ表示する")
-    parser.add_argument("--overwrite", action="store_true", help="既存の値も上書きする")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--overwrite", action="store_true", help="既存の値も上書きする")
+    mode.add_argument("--refresh-missing", action="store_true", help="本日未提供だった項目も空欄だけ再照会する")
     parser.add_argument("--limit", type=int, help="シートごとの取得件数上限")
     parser.add_argument(
         "--interval",
@@ -99,9 +102,10 @@ def resolve_interval(raw: str, keepa: KeepaClient) -> float:
 
 
 def build_usecase(args: argparse.Namespace) -> BulkFetchProductsUseCase:
+    book = require_env("RESEARCH_SPREADSHEET_ID")
     repository = GoogleSheetRepository(
         service_account_file=str(PROJECT_ROOT / require_env("SERVICE_ACCOUNT_FILE")),
-        spreadsheet_id=require_env("RESEARCH_SPREADSHEET_ID"),
+        spreadsheet_id=book,
     )
     keepa = KeepaClient(require_env("KEEPA_API_KEY"))
     spapi = spapi_credentials()
@@ -125,11 +129,15 @@ def build_usecase(args: argparse.Namespace) -> BulkFetchProductsUseCase:
         dry_run=args.dry_run,
         interval_seconds=resolve_interval(args.interval, keepa),
         checkpoint_size=args.checkpoint,
+        missing_fields=SqliteMissingProductFields(PROJECT_ROOT / "data" / "missing_fields.sqlite3", book),
+        refresh_missing=args.refresh_missing,
     )
 
 
 def print_summary(results: list[SheetResult], dry_run: bool) -> None:
     label = "書き込み予定" if dry_run else "書き込み"
+    if deferred := sum(r.deferred for r in results):
+        print(f"本日確認済みの未提供項目だけが空欄のため翌日再確認: {deferred}行")
 
     print(f"\n{'シート':<20}{'行数':>6}{'取得':>6}{'既存':>6}{'無効':>6}{'失敗':>6}{label:>12}")
     print("-" * 68)

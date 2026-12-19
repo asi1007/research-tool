@@ -88,14 +88,18 @@ class GoogleSheetRepository:
         return worksheet.get_values(value_render_option=FORMULA_RENDER_OPTION)
 
     def read_all_values(self) -> dict[str, list[list]]:
-        titles = self.sheet_titles()
+        return self.read_sheets(self.sheet_titles())
+
+    def read_sheets(self, titles: list[str]) -> dict[str, list[list]]:
+        if not titles:
+            return {}
         ranges = [absolute_range_name(title) for title in titles]
         response = self.spreadsheet.values_batch_get(
             ranges, params={"valueRenderOption": FORMULA_RENDER_OPTION}
         )
         return {
             title: value_range.get("values", [])
-            for title, value_range in zip(titles, response["valueRanges"])
+            for title, value_range in zip(titles, response["valueRanges"], strict=True)
         }
 
     def ensure_rows(self, sheet_name: str, last_row_number: int) -> int:
@@ -110,6 +114,11 @@ class GoogleSheetRepository:
             extra={"context": {"sheet": sheet_name, "added": shortage}},
         )
         return shortage
+
+    def ensure_columns(self, sheet_name: str, column_count: int) -> None:
+        worksheet = self.spreadsheet.worksheet(sheet_name)
+        if column_count > worksheet.col_count:
+            worksheet.add_cols(column_count - worksheet.col_count)
 
     def apply_updates(self, sheet_name: str, updates: dict[int, dict[int, object]]) -> int:
         if not updates:

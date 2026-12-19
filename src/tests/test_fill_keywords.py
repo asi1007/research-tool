@@ -103,3 +103,18 @@ class TestBuildKeywordUpdates:
         values = [CODE_ROW, LABEL_ROW, UNIT_ROW, _row("B000000001")]
 
         assert build_keyword_updates(values, "B000000001", []) == {}
+
+
+def test_全タブの抽出をまとめて未処理なしなら再読しない() -> None:
+    from argparse import Namespace
+    from unittest.mock import Mock
+    import fill_keywords as cli
+
+    repo = Mock()
+    title = '自動調査500円以下'
+    repo.sheet_titles.return_value = [title, '候補外']
+    repo.read_sheets.return_value = {title: []}
+    repo.read_values.side_effect = AssertionError('更新のないタブの再取得')
+    assert cli.run(Namespace(sheet=None, limit=None, dry_run=False), repo, Mock()) == 0
+    repo.read_sheets.assert_called_once_with([title])
+    repo.apply_updates.assert_not_called()

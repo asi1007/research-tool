@@ -5,6 +5,7 @@ import re
 import time
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
+from math import ceil
 
 import requests
 
@@ -18,12 +19,11 @@ JAPAN_DOMAIN = 5
 MAX_ASINS_PER_REQUEST = 100
 _YYYYMMDD = re.compile(r"^\d{8}$")
 _BUY_BOX_CSV_KEYS = (18, 1, 0)
-# 不足を埋めきる前に投げ直すと、その再試行がまたトークンを引いて不足が膨らむ。
-# 2026-09-18 に -67 から20回再試行しても復帰できず com.wada.market-research が落ちた
+# tokensLeft は実行後の残高。負でも成功した応答を再送すると二重に消費する。
 MAX_TOKEN_WAIT_SECONDS = 1800.0
 DEFAULT_TOKEN_WAIT_SECONDS = 60.0
 DEFAULT_REFILL_PER_MINUTE = 5
-QUERY_TOKEN_COST = 11
+QUERY_BASE_COST = 10
 MAX_TOKEN_RETRIES = 20
 
 logger = logging.getLogger(__name__)
@@ -69,7 +69,7 @@ class KeepaClient:
             payload = self._decode(response)
             self.tokens_left = payload.get("tokensLeft", self.tokens_left)
 
-            if self._is_token_depleted(response, payload):
+            if response.status_code == 429:
                 self._wait_for_refill(payload, asin, attempt, cost=1)
                 continue
 
@@ -110,7 +110,7 @@ class KeepaClient:
             payload = self._decode(response)
             self.tokens_left = payload.get("tokensLeft", self.tokens_left)
 
-            if self._is_token_depleted(response, payload):
+            if response.status_code == 429:
                 self._wait_for_refill(payload, asins[0], attempt, cost=len(asins))
                 continue
 
@@ -189,8 +189,8 @@ class KeepaClient:
             payload = self._decode(response)
             self.tokens_left = payload.get("tokensLeft", self.tokens_left)
 
-            if self._is_token_depleted(response, payload):
-                self._wait_for_query_refill(payload, page, attempt)
+            if response.status_code == 429:
+                self._wait_for_query_refill(payload, page, attempt, criteria.per_page)
                 continue
 
             if response.status_code != 200:
@@ -202,12 +202,12 @@ class KeepaClient:
 
         raise KeepaApiError(f"Keepa token exhausted after {MAX_TOKEN_RETRIES} retries: page={page}")
 
-    def _wait_for_query_refill(self, payload: dict, page: int, attempt: int) -> None:
+    def _wait_for_query_refill(self, payload: dict, page: int, attempt: int, per_page: int) -> None:
         seconds = refill_wait_seconds(
             payload.get("tokensLeft"),
-            QUERY_TOKEN_COST,
+            QUERY_BASE_COST + ceil(per_page / 100),
             payload.get("refillIn"),
-            self.refill_per_minute,
+            payload.get("refillRate") or self.refill_per_minute,
         )
 
         logger.warning(
@@ -231,15 +231,10 @@ class KeepaClient:
             return {}
         return payload if isinstance(payload, dict) else {}
 
-    @staticmethod
-    def _is_token_depleted(response: object, payload: dict) -> bool:
-        if response.status_code == 429:
-            return True
-        return (payload.get("tokensLeft") or 0) < 0
-
     def _wait_for_refill(self, payload: dict, asin: Asin, attempt: int, cost: int) -> None:
         seconds = refill_wait_seconds(
-            payload.get("tokensLeft"), cost, payload.get("refillIn"), self.refill_per_minute
+            payload.get("tokensLeft"), cost, payload.get("refillIn"),
+            payload.get("refillRate") or self.refill_per_minute,
         )
 
         logger.warning(

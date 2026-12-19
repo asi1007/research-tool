@@ -249,3 +249,44 @@ def _exit_with(codes: dict[str, int], recorded: list[list[str]]):
         return subprocess.CompletedProcess(command, codes.get(Path(command[1]).name, 0))
 
     return fake_run
+
+
+def test_類似品整理の判定中も毎時更新は開始せず反映用のロックは使える(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(update_research, "LOCK_PATH", tmp_path / "update.lock")
+    called: list[list[str]] = []
+
+    def invoke(command: list[str], **kwargs: object) -> subprocess.CompletedProcess:
+        called.append(command)
+        assert command == ["codex", "exec", "--json"]
+        assert main([]) == 0
+        handle = update_research.acquire_lock(update_research.LOCK_PATH)
+        assert handle is not None
+        handle.close()
+        return subprocess.CompletedProcess(command, 7)
+
+    monkeypatch.setattr(update_research.subprocess, "run", invoke)
+    assert main(["--group-command", "codex", "exec", "--json"]) == 7
+    assert len(called) == 1
+    monkeypatch.setattr(update_research.subprocess, "run", _record(recorded := []))
+    assert main([]) == 0
+    assert len(recorded) == 6
+
+
+def test_類似品整理のドライランでは子プロセスを起動しない(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(update_research, "LOCK_PATH", tmp_path / "update.lock")
+    monkeypatch.setattr(update_research.subprocess, "run", _record(recorded := []))
+    assert main(["--dry-run", "--group-command", "codex", "exec"]) == 0
+    assert not recorded
+
+
+def test_発見時も検索数は全タブまとめて一度だけ取得してから季節商品を移動する() -> None:
+    commands = update_research.steps(_args(discover=True, sheet="自動調査500円以下"))
+    names = [Path(command[1]).name for command in commands]
+    assert "--no-keywords" in commands[0] and "--no-seasonal" in commands[0]
+    assert names.count("fill_keywords.py") == names.count("fill_search_volume.py") == 1
+    assert names.index("fill_keywords.py") < names.index("fill_search_volume.py") < names.index("move_seasonal.py")
+    assert all("自動調査500円以下" in command for command in commands)

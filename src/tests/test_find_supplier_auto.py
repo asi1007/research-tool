@@ -88,6 +88,11 @@ class TestSupplierSkips:
 class FakeRepository:
     def __init__(self, values: dict[str, list[list]]) -> None:
         self.values = values
+        self.batches: list[list[str]] = []
+
+    def read_sheets(self, titles: list[str]) -> dict[str, list[list]]:
+        self.batches.append(titles)
+        return {name: self.values[name] for name in titles}
 
     def sheet_titles(self) -> list[str]:
         return list(self.values)
@@ -362,3 +367,12 @@ def test_商品単位のエラーでも次の商品を書き込む(monkeypatch, 
     assert written == ['B000000002']
     assert result == (2 if stage == 'captcha' else 1)
     assert not SupplierSkips.load(tmp_path / 'skips.json').contains('B000000001')
+
+
+def test_仕入先候補の抽出では価格帯だけを一括取得する() -> None:
+    import find_supplier_auto as cli
+
+    repository = FakeRepository({"自動調査2000円以上": _sheet([]), "候補外": [], "自動調査500円以下": _sheet([])})
+    targets = cli.collect_targets(cli.parse_args([]), repository, SupplierSkips())
+    assert list(targets) == ["自動調査500円以下", "自動調査2000円以上"]
+    assert repository.batches == [list(targets)]

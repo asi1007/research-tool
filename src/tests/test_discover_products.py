@@ -244,12 +244,27 @@ class TestExcludedBrandField:
     def _selected(self, product: ProductInfo) -> bool:
         return len(select_by_revenue([product], DiscoveryCriteria())) == 1
 
-    @pytest.mark.parametrize("name", ["タミヤ", "TAMIYA", "タミヤ(TAMIYA)", "ほぼ日", "HOBONICHI", "ほぼ日(HOBONICHI)"])
+    @pytest.mark.parametrize("name", ["タミヤ", "TAMIYA", "タミヤ(TAMIYA)", "ほぼ日", "HOBONICHI", "ほぼ日(HOBONICHI)",
+        "BANDAI", "バンダイ", "ＢＡＮＤＡＩ（バンダイ）", "BANDAI SPIRITS", "バンダイスピリッツ"])
     @pytest.mark.parametrize("field", ["brand", "manufacturer"])
     def test_指定ブランドを候補から除外する(self, name: str, field: str) -> None:
         product = self._product("商品", **{field: name})
 
         assert self._selected(product) is False
+
+    @pytest.mark.parametrize("title", [
+        "Lightningケーブル", "ライトニング 充電ケーブル", "USB-C to Lightning Cable",
+        "ＬＩＧＨＴＮＩＮＧ - USBケーブル", "充電ケーブル（Lightning対応）",
+    ])
+    def test_Lightningケーブルを除外する(self, title: str) -> None:
+        assert not self._selected(self._product(title, brand="Foo"))
+
+    @pytest.mark.parametrize("title", [
+        "BANDAI対応ケース", "Lightning イヤホン", "USB-C 充電ケーブル",
+        "Lightningケーブル保護カバー", "Lightningケーブル用クリップ",
+    ])
+    def test_他社の対応品や別のケーブルは残す(self, title: str) -> None:
+        assert self._selected(self._product(title, brand="Foo"))
 
     def test_ブランド欄が有名ブランドなら弾く(self) -> None:
         assert self._selected(self._product("MONO 消しゴム", brand="トンボ(Tombow)")) is False

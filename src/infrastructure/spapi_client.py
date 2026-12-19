@@ -38,6 +38,10 @@ class SpApiError(RuntimeError):
     pass
 
 
+class CatalogItemNotFound(SpApiError):
+    pass
+
+
 class SpApiClient:
     def __init__(
         self,
@@ -91,6 +95,8 @@ class SpApiClient:
             if response.status_code == 200:
                 return response.json()
 
+            if label == "catalog" and response.status_code == 404:
+                raise CatalogItemNotFound("SP-API catalog error: 404")
             if response.status_code not in RETRYABLE_STATUS:
                 raise SpApiError(
                     f"SP-API {label} error: {response.status_code} - {response.text[:200]}"
@@ -181,11 +187,16 @@ class SpApiClient:
         return ""
 
     @staticmethod
-    def extract_fees(response: dict) -> dict:
+    def fees_succeeded(response: dict) -> bool:
         result = (response.get("payload") or {}).get("FeesEstimateResult") or {}
-        if result.get("Status") != "Success":
+        return result.get("Status") == "Success"
+
+    @staticmethod
+    def extract_fees(response: dict) -> dict:
+        if not SpApiClient.fees_succeeded(response):
             return {"referral_fee": 0, "fba_fee": 0}
 
+        result = response["payload"]["FeesEstimateResult"]
         details = (result.get("FeesEstimate") or {}).get("FeeDetailList") or []
         fees = {"referral_fee": 0, "fba_fee": 0}
         for detail in details:

@@ -396,23 +396,17 @@ class TestRevenueFilter:
 
 
 class TestMaxPages:
-    def test_既定はKeepaクライアントの上限に任せる(self, monkeypatch) -> None:
-        keepa = FakeKeepa([Asin("B000000041")])
-        repository = FakeRepository(values=APPEND_SHEET)
-        monkeypatch.setattr(discover_products.subprocess, "run", _record([]))
-
-        run(_args(dry_run=True), repository=repository, keepa=keepa)
-
-        assert keepa.max_pages == [discover_products.DEFAULT_MAX_PAGES]
-
-    def test_ページ数を絞れる(self, monkeypatch) -> None:
-        keepa = FakeKeepa([Asin("B000000042")])
-        repository = FakeRepository(values=APPEND_SHEET)
-        monkeypatch.setattr(discover_products.subprocess, "run", _record([]))
-
-        run(_args(dry_run=True, max_pages=1), repository=repository, keepa=keepa)
-
+    @pytest.mark.parametrize(("pages", "requested"), [(None, 1000), (1, 50), (3, 150), (20, 1000)])
+    def test_従来の探索件数を一括で要求する(self, pages: int | None, requested: int) -> None:
+        keepa = FakeKeepa([])
+        run(_args(dry_run=True, max_pages=pages), repository=FakeRepository(), keepa=keepa)
+        assert keepa.criteria[0].selection(datetime.now(timezone.utc))["perPage"] == requested
         assert keepa.max_pages == [1]
+
+    def test_既定を超える明示指定の探索範囲を維持する(self) -> None:
+        keepa = FakeKeepa([])
+        run(_args(dry_run=True, max_pages=21), repository=FakeRepository(), keepa=keepa)
+        assert keepa.criteria[0].per_page * keepa.max_pages[0] == 1050
 
 
 class TestMaxLookups:
